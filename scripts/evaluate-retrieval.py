@@ -40,6 +40,112 @@ def payload(doc):
     return text.encode('utf-8')
 
 
+def stage_three(library, identities, hybrid):
+    """Controlled synonym labels exercise engineering behavior only."""
+    from unittest.mock import patch
+    from uuid import uuid4
+    from yorw_api.embedding import normalize
+    from yorw_api.garden import Garden, CreateTopic
+    from yorw_api.notes import Notes, NewNote, NoteBody
+    from yorw_api.resources import DocumentResources
+    from yorw_api.research_tools import ResearchTools
+    from yorw_api.retrieval import RetrievalRequest, RetrievalContext
+
+    db = library.db
+    docs = [identities['d01'], identities['d02']]
+    topic = str(uuid4())
+    Garden(db).create(CreateTopic(id=topic, title='Review'))
+    for doc in docs:
+        DocumentResources(library).add_document_topic(doc, topic)
+    notes = Notes(db)
+    note = notes.create(NewNote(id=uuid4(), document_id=docs[0], body_md='复核意见：关注盲法。'))
+    scope = dict(mode='topic', document_ids=docs, note_ids=[note['id']], wiki_topic_ids=[])
+    cases = [('english', 'retinal photography', [docs[1]]),
+             ('synonym', '低剂量胸部成像', [docs[0]]),
+             ('cross_document', 'cohort', docs),
+             ('note', '盲法', [note['id']]),
+             ('outside_topic', 'd03', []),
+             ('no_answer', 'quasar', [])]
+    calls = []
+
+    def fixture(config, key, texts, dimension):
+        calls.append(len(texts))
+        def vector(text):
+            if 'chest imaging' in text or '胸部成像' in text:
+                return [1.,0.,0.,0.]
+            if 'retinal' in text:
+                return [0.,1.,0.,0.]
+            if '盲法' in text:
+                return [0.,0.,1.,0.]
+            return [0.,0.,0.,1.]
+        return [normalize(vector(text), dimension) for text in texts]
+
+    config = {'base_url':'https://fixture.invalid', 'model':'synthetic', 'version':1}
+    if hybrid:
+        with db.write() as conn:
+            conn.execute('UPDATE ai_preferences SET semantic_decided=1,semantic_enabled=1')
+            conn.execute("INSERT INTO provider_configs(kind,base_url,model,version,updated_at) "
+                         "VALUES('embedding',:base_url,:model,:version,'fixture')", config)
+    retriever = Retriever(library)
+    context = RetrievalContext(config, 'fixture', embedder=fixture)
+    tools = ResearchTools(library, {'mode':'topic','topic_id':topic})
+    tools.embedding_key = 'fixture' if hybrid else ''
+    rows = []
+    for label, query, expected in cases:
+        request = RetrievalRequest(query, scope, mode='hybrid' if hybrid else 'keyword')
+        def measure():
+            count = len(calls)
+            start = time.perf_counter()
+            hits = retriever.retrieve(request, context)['items']
+            return hits, round((time.perf_counter()-start)*1000, 3), len(calls)-count
+
+        with db.write() as conn:
+            conn.execute('DELETE FROM knowledge_sources')
+        hits, cold, first_calls = measure()
+        warm_hits, warm, warm_calls = measure()
+        assert [x['id'] for x in hits] == [x['id'] for x in warm_hits]
+        found = [x['object_id'] for x in hits]
+        rank = next((i for i,k in enumerate(found,1) if k in expected), None)
+        with patch('yorw_api.retrieval.embed', fixture):
+            agent_hits = tools.execute('search_local', {'query':query})['items'][:5]
+        assert [hit['id'] for hit in hits] == [hit['segment_id'] for hit in agent_hits]
+        errors = 0
+        for hit, agent_hit in zip(hits, agent_hits):
+            citation = tools.execute('read_local', {'handle':agent_hit['handle']})
+            source = hit['source']
+            if hit['kind'] == 'note':
+                original = notes._get(hit['object_id'])['body_md']
+            else:
+                block = source['evidence'][0]['block_id']
+                original = library.rows('SELECT text FROM document_blocks WHERE id=? AND document_id=?',
+                                        (block,hit['object_id']))[0]['text']
+            errors += (original[source['start_offset']:source['end_offset']] != hit['text']
+                       or not citation['text'].startswith(hit['text']) or not tools.available(citation)
+                       or citation['start'] != source['start_offset'])
+        rows.append(dict(case=label, recall=len(set(expected)&set(found))/len(expected) if expected else None,
+                         rr=1/rank if rank else 0, false_positive=bool(found) and not expected,
+                         scope_violations=len(set(found)-set(docs+[note['id']])), evidence_violations=errors,
+                         hits=len(hits), cold_ms=cold, warm_ms=warm, cold_calls=first_calls, warm_calls=warm_calls))
+    with patch('yorw_api.retrieval.embed', fixture):
+        handle = tools.execute('search_local', {'query':'盲法'})['items'][0]['handle']
+    citation = tools.execute('read_local', {'handle':handle})
+    assert citation['text'] == note['body_md']
+    notes.update(note['id'], NoteBody(body_md='已更新',version=note['version']))
+    assert not tools.available(citation)
+    assert not retriever.retrieve(RetrievalRequest('盲法',scope))['items']
+    positive = [row for row in rows if row['recall'] is not None]
+    def mean(field, group=rows):
+        return round(sum(row[field] for row in group)/len(group), 4)
+    def total(field):
+        return sum(row[field] for row in rows)
+    return dict(recall_at_5=mean('recall',positive), mrr_at_5=mean('rr',positive),
+                no_answer_false_positives=total('false_positive'), scope_violations=total('scope_violations'),
+                evidence_violations=total('evidence_violations'), citation_match=1-total('evidence_violations')/total('hits'),
+                cold_ms=mean('cold_ms'), warm_ms=mean('warm_ms'), cold_embedding_calls=total('cold_calls'),
+                warm_embedding_calls=total('warm_calls'), stale_citation_rejected=True, same_agent_top5=True,
+                total_embedding_calls=len(calls), top_k=5, min_similarity=.5, items=rows)
+
+
 def evaluate(mode, corpus):
     cache = Path(__file__).resolve().parents[1] / '.cache'
     cache.mkdir(exist_ok=True)
@@ -58,6 +164,8 @@ def evaluate(mode, corpus):
                 identity = result['document']['id']
                 assert library.document(identity)['extraction_status'] in ('ready', 'partial')
                 identities[doc['id']] = identity
+            if mode.startswith('stage3'):
+                return stage_three(library, identities, mode == 'stage3-hybrid')
             retriever = Retriever(SimpleNamespace(db=db, library=library))
             if mode == 'metadata':
                 for doc in corpus['documents']:
@@ -87,7 +195,7 @@ def evaluate(mode, corpus):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--mode', choices=['baseline','keywords','metadata'], default='baseline')
+    parser.add_argument('--mode', choices=['stage3-local','stage3-hybrid','baseline','keywords','metadata'], default='baseline')
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
     corpus_path = Path(__file__).resolve().parents[1] / 'services/api/tests/fixtures/retrieval_phase2.json'
@@ -95,6 +203,23 @@ if __name__ == '__main__':
     result = evaluate(args.mode,json.loads(raw))
     result['corpus_sha256'] = sha256(raw).hexdigest()
     result['model_configuration'] = 'lexical-only; no embeddings/chat; authored metadata fixture, not model output'
+    if args.mode.startswith('stage3'):
+        result['mode'] = args.mode
+        result['model_configuration'] = 'synthetic labels only, no network' if args.mode.endswith('hybrid') else 'local only'
+        import platform
+        import subprocess
+        from datetime import datetime
+        root = Path(__file__).resolve().parents[1]
+        api = root / 'services/api/src/yorw_api'
+        files = [Path(__file__).resolve(), *(api / name for name in (
+            'retrieval.py','retrieval_adapters.py','search.py','research_tools.py','source_status.py',
+            'metadata_retrieval.py','agent/context.py','migrations/033_retrieval_consent.sql'))]
+        result['implementation_sha256'] = sha256(b''.join(f.read_bytes() for f in files)).hexdigest()
+        revision = subprocess.run(['git','rev-parse','HEAD'],cwd=root,capture_output=True,text=True,check=False)
+        result['revision'] = revision.stdout.strip() or None
+        result.update(timestamp=datetime.now().astimezone().isoformat(), python=platform.python_version(),
+                      platform=platform.platform(), seed=None, memory=False, rerank=False, chat_calls=0,
+                      prompt=None, metadata=False, agent_schema_sha256=sha256((api/'research_tools.py').read_bytes()).hexdigest())
     args.report.parent.mkdir(parents=True,exist_ok=True)
     with args.report.open('x',encoding='utf-8') as output: json.dump(result,output,ensure_ascii=False,indent=2)
     print(json.dumps({k:v for k,v in result.items() if k!='items'},ensure_ascii=False))

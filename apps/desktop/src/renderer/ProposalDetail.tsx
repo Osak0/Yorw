@@ -1,4 +1,5 @@
 import {useSuccessExpiry} from './WorkspaceUI'
+import {SelectionSummary} from './ResearchAttachments'
 import React, {useContext, useEffect, useRef, useState} from 'react'
 import type {CollaborationProposal, ProposalDecisionRecord, ProposalOperation} from '../shared/status'
 import {MarkdownPreview} from './MarkdownPreview'
@@ -215,7 +216,7 @@ export function ProposalDetail({id, active}: {id: string; active: boolean}) {
       <div>
         <p className="proposal-kicker">资料修改方案</p>
         <h1>{heading}</h1>
-        <p className="proposal-meta">{pending ? `共 ${item.operations.length} 项操作，已选 ${selected.length} 项` : `共 ${item.operations.length} 项操作，采纳 ${accepted.size} 项`}</p>
+        <SelectionSummary item={item}/><p className="proposal-meta">{pending ? `共 ${item.operations.length} 项操作，已选 ${selected.length} 项` : `共 ${item.operations.length} 项操作，采纳 ${accepted.size} 项`}</p>
       </div>
       <span className={`proposal-state ${item.status}${item.stale ? ' stale' : ''}`}>{item.stale ? '需要重新预览' : status}</span>
     </header>
@@ -229,8 +230,10 @@ export function ProposalDetail({id, active}: {id: string; active: boolean}) {
       })()}
       <p>你的选择已保留；重新预览会生成新方案，旧决定仍可查阅。</p>
       <div className="proposal-actions">
-        <button className="primary" disabled={busy} onClick={() => void act('repair')}>按当前资料重新预览</button>
-        <button disabled={busy} onClick={requestRepair}>在研究助理中讨论</button>
+        {item.selected_documents?.length && item.request_scope ?
+          <button className="primary" disabled={busy} onClick={()=>openResearch('请重新读取所选文献，根据当前原文重新生成相关专题计划。',item.request_scope,item.selected_documents)}>重新读取并预览</button>
+          : <><button className="primary" disabled={busy} onClick={() => void act('repair')}>按当前资料重新预览</button>
+        <button disabled={busy} onClick={requestRepair}>在研究助理中讨论</button></>}
       </div>
     </section>}
 

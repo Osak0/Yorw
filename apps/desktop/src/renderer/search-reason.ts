@@ -1,6 +1,7 @@
 /** Safe user-facing explanations; never render provider error text. */
 export function searchReason(reason: unknown): string {
  const messages: Record<string,string> = {
+ SEMANTIC_DISABLED:'尚未授权语义检索，可在 House 中开启。',
  CONFIG_MISSING:'尚未配置检索模型，请在 House 的检索设置中配置 Embedding 服务。',
  KEY_MISSING:'检索模型密钥缺失，请在 House 保存检索服务密钥。',
  INDEX_NOT_READY:'语义索引尚未就绪，请稍后重新检索。',

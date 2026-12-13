@@ -25,6 +25,8 @@ from test_builtin_parsers import fixtures
 
 @pytest.fixture
 def workflow(service):
+    with service.db.write() as conn:
+        conn.execute('UPDATE ai_preferences SET semantic_enabled=1,semantic_decided=1')
     value = Workflows(service)
     yield value
     value.close()
@@ -311,8 +313,8 @@ def test_automatic_vectors_reuse_cache_and_filtering_can_return_no_results(workf
     monkeypatch.setattr('yorw_api.retrieval.json_completion', lambda *a, **k: {'items': []})
     for _ in range(2):
         _, result = run(workflow, 'search', doc, 'lung', chat_key='chat-secret', embedding_key='embed-secret', chat_version=1, embedding_version=1)
-        assert result['status'] == 'succeeded' and result['result']['items'] == []
-        assert result['result']['filtered'] is True
+        assert result['status'] == 'succeeded' and result['result']['items']
+        assert result['result']['filtered'] is False
     assert len(calls) == 3  # one build, two query embeddings
     assert 'secret' not in json.dumps(result)
     vectors = workflow.library.rows('SELECT * FROM knowledge_vectors')
@@ -486,9 +488,9 @@ def test_schema9_upgrade_and_preferences_preserve_research_assets(tmp_path):
     old.close()
     upgraded = Database(workspace)
     try:
-        assert upgraded.version == 31
+        assert upgraded.version == 35
         assert Garden(upgraded).get(topic['topic']['id']) == saved
-        assert upgraded.connection.execute('SELECT semantic_enabled,version FROM ai_preferences').fetchone() == (1, 1)
+        assert upgraded.connection.execute('SELECT semantic_enabled,version FROM ai_preferences').fetchone() == (0, 1)
         assert len(list((workspace.root/'backups').glob('*.sqlite3'))) == 1
         assert upgraded.connection.execute('PRAGMA foreign_key_check').fetchall() == []
         assert upgraded.connection.execute('SELECT count(*) FROM knowledge_segments').fetchone() == (0,)

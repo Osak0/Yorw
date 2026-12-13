@@ -12,12 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .library import now
 from .providers import ProbeError
-from .retrieval import Retriever, json_completion
+from .retrieval import Retriever, RetrievalContext, RetrievalRequest, json_completion
 from .search_history import SearchHistory
 
 
 class Preferences(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    semantic_decided: bool | None = Field(default=None, strict=True)
     semantic_enabled: bool = Field(strict=True)
     metadata_enabled: bool = Field(default=False,strict=True)
     version: int = Field(ge=1, strict=True)
@@ -25,6 +26,7 @@ class Preferences(BaseModel):
 
 class WorkflowInput(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    semantic: bool = Field(default=True, strict=True)
     kind: Literal['search', 'chat', 'draft']
     target_id: UUID
     text: str = Field(min_length=1, max_length=4000)
@@ -47,14 +49,16 @@ class Workflows:
             conn.execute("UPDATE search_history SET status='interrupted',error_code='INTERRUPTED',updated_at=? WHERE status IN ('queued','running')", (timestamp,))
 
     def preferences(self):
-        row = self.library.rows('SELECT semantic_enabled,metadata_enabled,version FROM ai_preferences WHERE singleton=1')[0]
-        return {**row, 'semantic_enabled': bool(row['semantic_enabled']), 'metadata_enabled': bool(row['metadata_enabled'])}
+        row = self.library.rows('SELECT semantic_decided,semantic_enabled,metadata_enabled,version FROM ai_preferences WHERE singleton=1')[0]
+        return {**row, 'semantic_decided': bool(row['semantic_decided']), 'semantic_enabled': bool(row['semantic_enabled']), 'metadata_enabled': bool(row['metadata_enabled'])}
 
     def save_preferences(self, value):
         with self.db.write() as conn:
             if self.preferences()['version'] != value.version:
                 raise HTTPException(409, detail='CONFIG_CONFLICT')
-            conn.execute('UPDATE ai_preferences SET semantic_enabled=?,metadata_enabled=?,version=version+1 WHERE singleton=1', (int(value.semantic_enabled),int(value.metadata_enabled)))
+            decided = value.semantic_enabled or value.semantic_decided is not False or self.preferences()['semantic_decided']
+            conn.execute('UPDATE ai_preferences SET semantic_decided=?,semantic_enabled=?,metadata_enabled=?,version=version+1 WHERE singleton=1',
+                         (int(decided), int(value.semantic_enabled), int(value.metadata_enabled)))
             return self.preferences()
 
     def configs(self):
@@ -146,7 +150,11 @@ class Workflows:
         return self.chat.memory.snapshot(identity)['history']
 
     def _run(self, identity, value, configs, prefs, chat_key, embedding_key, draft_scope=None):
-        check = lambda phase: self._check(identity, configs, prefs, phase)
+        def check(phase):
+            self._check(identity, configs, prefs, phase)
+            if draft_scope and draft_scope.get('mode') == 'topic':
+                if self.suggestions.scope(str(value.target_id), 'topic') != draft_scope:
+                    raise ProbeError('SCOPE_CHANGED')
         try:
             check('PREPARING')
             target = str(value.target_id)
@@ -169,11 +177,14 @@ class Workflows:
             if value.kind == 'draft':
                 topic = self.suggestions.garden.get(target)
                 query = (topic['topic']['title'] + ' ' + value.text)[:1000]
-            found = self.retriever.retrieve(query, strategy='metadata' if prefs['metadata_enabled'] else 'baseline', document_id=target if value.kind != 'draft' else None,
-                exclude_topic=target if value.kind == 'draft' else None, limit={'search': 5, 'chat': 8, 'draft': 12}[value.kind],
-                scope=draft_scope if value.kind == 'draft' else None,
-                semantic=prefs['semantic_enabled'], embedding_config=configs['embedding'], embedding_key=embedding_key,
-                chat_config=configs['chat'], chat_key=chat_key, check=check)
+            request = RetrievalRequest(query, scope=draft_scope,
+                document_id=target if value.kind != 'draft' else None,
+                exclude_topic=target if value.kind == 'draft' else None,
+                top_k={'search': 5, 'chat': 8, 'draft': 12}[value.kind],
+                mode='hybrid' if prefs['semantic_enabled'] and (value.kind != 'search' or value.semantic) else 'keyword',
+                metadata=prefs['metadata_enabled'], rerank=value.kind != 'search')
+            found = self.retriever.retrieve(request, RetrievalContext(configs['embedding'], embedding_key,
+                configs['chat'], chat_key, check))
             if continuation and not found['items']:
                 previous = [m for m in self.chat.list(target)['items'] if m['body_md'] and m['sources']]
                 if previous:

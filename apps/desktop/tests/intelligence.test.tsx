@@ -11,7 +11,7 @@ import type {Providers} from '../src/main/providers'
 const id='12345678-1234-1234-1234-123456789abc'
 
 test('one-submit bridge validates IDs and keeps distinct credentials out of renderer payload',async()=>{
- const request=vi.fn(async(path:string)=>path==='/v1/ai/preferences'?{semantic_enabled:true,version:1}:{id})
+ const request=vi.fn(async(path:string)=>path==='/v1/ai/preferences'?{semantic_enabled:true,semantic_decided:true,version:1}:{id})
  const providers={chatCredentials:vi.fn(async()=>({key:'chat-secret',version:1})),embeddingCredentials:vi.fn(async()=>({key:'embedding-secret',version:2}))}
  const api=new Intelligence({request} as unknown as Backend,providers as unknown as Providers)
  await api.run({kind:'chat',target_id:id,text:'What does this paper show?',request_id:id})

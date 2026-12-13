@@ -12,6 +12,15 @@ export function SearchPanel({documentId,onPage,onNavigate,showHistory=false}:{do
  const session=useDocumentSession(documentId),query=session.searchQuery
  const update=(patch:Parameters<ReturnType<typeof sessionStore>['updateDocument']>[1])=>sessionStore().updateDocument(documentId,patch)
  const job=useAiTask('search',documentId)
+ const [semantic,setSemantic]=useState(true)
+ const [allowed,setAllowed]=useState(false)
+ useEffect(()=>{
+  let active=true
+  const refresh=()=>void window.yorw.ai.preferences().then(p=>{if(active)setAllowed(p.ok&&!!p.value.semantic_enabled)}).catch(()=>{if(active)setAllowed(false)})
+  refresh()
+  window.addEventListener('focus',refresh)
+  return ()=>{active=false;window.removeEventListener('focus',refresh)}
+ },[documentId,job.running])
  const [entries,setEntries]=useState<HistoryEntry[]>([]),[historyNotice,setHistoryNotice]=useState(''),[mutating,setMutating]=useState(false)
  const epoch=useRef(0)
  const refresh=useCallback(async()=>{const token=++epoch.current;try{const r=await window.yorw.resources.searchHistory(documentId);if(token!==epoch.current)return;if(r.ok){setEntries(r.value.items);setHistoryNotice('')}else setHistoryNotice('历史加载失败，请重试。')}catch{if(token===epoch.current)setHistoryNotice('历史加载失败，请重试。')}},[documentId])
@@ -22,7 +31,7 @@ export function SearchPanel({documentId,onPage,onNavigate,showHistory=false}:{do
  const hits=(result?.items??[]) as (SearchHit & {available?:boolean})[]
  const go=(hit:SearchHit)=>{if(onNavigate)onNavigate({page:hit.physical_page??undefined,block_id:hit.block_id??undefined,evidence:hit.snippet,section_path:hit.section_path});else if(hit.physical_page)onPage?.(hit.physical_page)}
  const place=(hit:SearchHit)=>hit.physical_page?`第 ${hit.physical_page} 页`:hit.section_path?.length?hit.section_path.join(' / '):'内容块'
- const run=(text:string)=>{if(!text.trim()){update({searchHistoryId:undefined,searchResultsCleared:true});return}update({searchHistoryId:undefined,searchResultsCleared:false});void job.start(text)}
+ const run=(text:string)=>{if(!text.trim()){update({searchHistoryId:undefined,searchResultsCleared:true});return}update({searchHistoryId:undefined,searchResultsCleared:false});void job.start(text,undefined,undefined,semantic)}
  async function removeHistory(entry?:HistoryEntry){
   if(mutating)return
   if(!entry&&!window.confirm('清空当前文献检索历史？'))return
@@ -41,6 +50,7 @@ export function SearchPanel({documentId,onPage,onNavigate,showHistory=false}:{do
    <button className="search-submit" disabled={job.running||!query.trim()}>搜索</button>
    {job.running&&<button type="button" onClick={()=>void job.cancel()}>取消</button>}
   </form>
+  {allowed&&<label className="check"><input type="checkbox" checked={semantic} disabled={job.running} onChange={e=>setSemantic(e.target.checked)}/>语义检索</label>}
   <div className="search-workspace">
    {open&&<aside className="search-history-sidebar" id={`search-history-${documentId}`} aria-label="检索历史">
     <div className="search-history-actions"><button disabled={mutating} onClick={()=>void refresh()}>刷新</button><button disabled={mutating||!entries.length} onClick={()=>void removeHistory()}>清空历史</button></div>

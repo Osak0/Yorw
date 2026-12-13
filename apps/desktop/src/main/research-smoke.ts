@@ -6,11 +6,29 @@ import type {BrowserWindow} from 'electron'
 import type {Backend} from './backend'
 import type {Providers} from './providers'
 export async function runResearchSmoke(window:BrowserWindow,backend:Backend,providers:Providers,folder:string){
- let requests=0
+ let requests=0,embeddingCalls=0,webDecisions=0
  const server=createServer(async(req,res)=>{const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));const data=JSON.parse(Buffer.concat(chunks).toString());requests++
+  if(req.url?.endsWith('/embeddings')){
+   embeddingCalls++
+   res.writeHead(200,{'Content-Type':'application/json'})
+   res.end(JSON.stringify({data:data.input.map((_:string,index:number)=>({index,embedding:[1,0]}))}))
+   return
+  }
   const results=data.messages.filter((m:any)=>m.role==='tool'),actual=!!data.tools.find((t:any)=>t.function.name==='read_local').function.parameters.properties.handle
   res.writeHead(200,{'Content-Type':'text/event-stream'})
   const emit=(delta:unknown,finish_reason:string|null=null)=>res.write('data: '+JSON.stringify({choices:[{delta,finish_reason}]})+'\n\n')
+  if(data.messages.some((m:any)=>m.role==='user'&&m.content==='Public web approval fixture')){
+   if(!results.length){
+    const args=[{query:'Python pathlib official documentation'},{url:'https://example.org/source'}]
+    emit({tool_calls:args.map((value,index)=>({index,id:'web-fixture-'+index,type:'function',
+     function:{name:index?'web_fetch':'web_search',arguments:JSON.stringify(value)}}))},'tool_calls')
+   }else{
+    webDecisions=results.filter((r:any)=>JSON.parse(r.content).code==='WEB_DENIED').length
+    emit({content:'Both public requests declined.'},'stop')
+   }
+   res.end('data: [DONE]\n\n')
+   return
+  }
   if(results.length<2){const name=results.length?'read_local':'search_local';let args:any={query:'fixture'}
    if(results.length){const found=JSON.parse(results[0].content).items[0];args=actual?{handle:found.handle}:{id:found.id}}
    const raw=JSON.stringify(args);emit({tool_calls:[{index:0,id:'call-'+results.length,type:'function',function:{name,arguments:raw.slice(0,3)}}]});emit({tool_calls:[{index:0,function:{arguments:raw.slice(3)}}]},'tool_calls')
@@ -20,6 +38,10 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve))
  try{
   const addr=server.address() as {port:number};const profile=await providers.profileSave({id:randomUUID(),name:'研究协议夹具',provider:'compatible',base_url:`http://127.0.0.1:${addr.port}`,model:'research-fixture',version:0,key:'owned-fixture'})
+  await providers.save({kind:'embedding',version:0,base_url:`http://127.0.0.1:${addr.port}`,model:'retrieval-fixture',key:'owned-fixture'})
+  const initial=await backend.request('/v1/ai/preferences')
+  if(initial.semantic_enabled||initial.semantic_decided)throw Error('CONSENT_DEFAULT')
+  await backend.request('/v1/ai/preferences','PUT',{...initial,semantic_enabled:true})
   const check=await providers.profileTest({id:profile.id,kind:'tools'})
   for(let i=0;i<100;i++){const job=await providers.profileCheck(check.id);if(job.status!=='running'){if(job.status!=='completed')throw Error('CAPABILITY');break}await new Promise(r=>setTimeout(r,100))}
   await providers.profileDefaults({...((await providers.profileList()).defaults),research_id:profile.id})
@@ -40,6 +62,9 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    let sid
    await wait(async()=>{const r=await window.yorw.research.list();sid=r.value.items[0]?.id;if(!sid)return false;const v=await window.yorw.research.get({id:sid});return v.ok&&v.value.items[0]?.status==='completed'},'COMPLETE')
    await wait(()=>document.querySelector('.research-sources button'),'SOURCE')
+   const completed=(await window.yorw.research.get({id:sid})).value.items[0]
+   const tools=completed.tool_calls.filter(c=>['search_local','read_local'].includes(c.name))
+   if(tools.length!==2||tools.some(c=>c.transport!=='mcp'||c.permission!=='read'))throw Error('WORKSPACE_TRANSPORT')
    const view=(await window.yorw.research.get({id:sid})).value
    if(view.items[0].usage.tool_calls!==2||!view.items[0].sources[0].available)throw Error('READ_PROOF')
    await wait(()=>document.querySelectorAll('.reply-reference').length>=2,'REPLY_RESOURCE_CARDS')
@@ -78,12 +103,33 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    const countBeforeClose=(await window.yorw.research.list()).value.items.length
    const tab=document.querySelector('[data-tab-key^="assistant:"]');tab.closest('.workspace-tab-item').querySelector('.workspace-tab-close').click()
    click('Garden');await wait(()=>document.querySelector('#research-home-input'),'HOME_AGAIN')
-   document.querySelector('.research-entry button[type="button"]').click();await wait(()=>document.querySelector('.research-host'),'REOPEN')
+   ;[...document.querySelectorAll('.research-entry button')].find(b=>b.textContent==='历史会话').click();await wait(()=>document.querySelector('.research-host'),'REOPEN')
    await new Promise(r=>setTimeout(r,900))
    if((await window.yorw.research.list()).value.items.length!==countBeforeClose||document.querySelector('.research-turn'))throw Error('CLOSE_REPLAY')
    document.querySelector('.research-session-open').click();await wait(()=>document.querySelector('.research-turn'),'HISTORY_AGAIN')
-   return {emptyNoSession:true,searchReadCite:true,highlight:true,folderCardNavigation:true,documentCardNavigation:true,sessionManagement:true,userControlledHistory:true,noCloseReplay:true,sessionId:sid}
+   return {emptyNoSession:true,searchReadCite:true,workspaceMcp:true,highlight:true,folderCardNavigation:true,documentCardNavigation:true,sessionManagement:true,userControlledHistory:true,noCloseReplay:true,sessionId:sid}
   })()`)
+  if(embeddingCalls!==2)throw Error('GARDEN_EMBEDDING_COUNT')
+  const retrievalProof=await window.webContents.executeJavaScript(`(async()=>{
+   const run=async(semantic)=>{
+    const submitted=await window.yorw.ai.run({kind:'search',semantic,target_id:${JSON.stringify(imported.document.id)},text:'fixture',request_id:crypto.randomUUID()})
+    if(!submitted.ok)throw Error('SEARCH_SUBMIT')
+    for(let i=0;i<100;i++){
+     const task=await window.yorw.ai.get(submitted.value.id)
+     if(task.ok&&task.value.status==='succeeded'&&task.value.result.items.length)return task.value.result.mode
+     await new Promise(r=>setTimeout(r,100))
+    }
+    throw Error('SEARCH_TIMEOUT')
+   }
+   const local=await run(false),hybrid=await run(true)
+   const prefs=await window.yorw.ai.preferences()
+   const revoked=await window.yorw.ai.savePreferences({...prefs.value,semantic_enabled:false})
+   if(!revoked.ok||revoked.value.semantic_enabled)throw Error('REVOKE')
+   const after=await run(true)
+   if(local!=='keyword'||hybrid!=='hybrid'||after!=='keyword')throw Error('SEARCH_MODE')
+   return {local,hybrid,after}
+  })()`)
+  if(Number(embeddingCalls)!==3)throw Error('SHARED_CACHE')
   const memoryProof=await window.webContents.executeJavaScript(`(async()=>{
    const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100))}throw Error(label)}
    const click=text=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent===text);if(!b)throw Error(text);b.click()}
@@ -115,6 +161,102 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
   await window.webContents.executeJavaScript(`[...document.querySelectorAll('.memory-panel button')].find(b=>b.textContent==='关闭').click()` )
   await writeFile(join(folder,'research-memory-smoke.json'),JSON.stringify(memoryProof,null,2))
   for(const width of [1024,1280,1440]){window.setSize(width,800);await new Promise(r=>setTimeout(r,250));const metrics=await window.webContents.executeJavaScript(`({overflow:document.documentElement.scrollWidth>innerWidth,height:document.querySelector('.research-messages').clientHeight})`);if(metrics.overflow||metrics.height<180)throw Error('LAYOUT');await writeFile(join(folder,`research-${width}.png`),(await window.webContents.capturePage()).toPNG())}
-  await writeFile(join(folder,'research-smoke.json'),JSON.stringify({...proof,requests,ownedOnly:true},null,2))
+  const webProof=await window.webContents.executeJavaScript(`(async()=>{
+   const visible=element=>element.getClientRects().length>0
+   const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text&&visible(b))
+   const wait=async(fn,code)=>{for(let i=0;i<130;i++){const result=await fn();if(result)return result;await new Promise(r=>setTimeout(r,100))}throw Error(code)}
+   button('House').click()
+   await wait(()=>document.querySelector('.house-entries'),'HOUSE')
+   const webEntry=[...document.querySelectorAll('.house-entries button')].find(b=>b.querySelector('strong')?.textContent==='联网检索'&&visible(b))
+   webEntry.click()
+   const checkbox=await wait(()=>{const box=document.querySelector('[aria-label="启用联网"]');return box&&!box.disabled?box:null},'WEB_SETTINGS')
+   if(checkbox.checked)throw Error('WEB_DEFAULT')
+   checkbox.click()
+   button('保存联网设置').click()
+   await wait(async()=>{const r=await window.yorw.research.webSettings();return r.ok&&r.value.enabled},'WEB_ENABLE')
+   document.querySelector('[data-tab-key^="assistant:"]').click()
+   await wait(()=>button('新会话'),'WEB_ASSISTANT')
+   button('新会话').click()
+   const input=await wait(()=>document.querySelector('[aria-label="研究问题"]'),'WEB_INPUT')
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Public web approval fixture')
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   await new Promise(r=>setTimeout(r,150))
+   input.closest('form').requestSubmit()
+   const panel=await wait(()=>document.querySelector('[aria-label="待确认联网请求"]'),'WEB_APPROVAL')
+   if(!panel.textContent.includes('Exa')||!panel.textContent.includes('Python pathlib official documentation')||!panel.textContent.includes('https://example.org/source'))throw Error('WEB_ARGS')
+   const deny=()=>[...document.querySelectorAll('.research-web button')].filter(b=>b.textContent==='拒绝此请求')
+   if(deny().length!==2)throw Error('WEB_BATCH')
+   deny()[0].click()
+   await wait(()=>deny().length===1&&!deny()[0].disabled,'WEB_FIRST_DECISION')
+   deny()[0].click()
+   const task=await wait(async()=>{
+    const all=await window.yorw.research.list()
+    const session=all.value.items.find(item=>item.title==='Public web approval fixture')
+    if(!session)return false
+    const view=await window.yorw.research.get({id:session.id})
+    const item=view.value.items[0]
+    return item.status==='completed'&&item
+   },'WEB_FALLBACK')
+   return {defaultOff:true,exactArguments:true,independentRefusal:true,noWebSources:task.web_sources.length===0}
+  })()`)
+  if(webDecisions!==2||!webProof.noWebSources)throw Error('WEB_DECLINE_NOT_HONORED')
+  await writeFile(join(folder,'web-research-smoke.json'),JSON.stringify(webProof,null,2))
+  const draftRequestCount=requests
+  const draftProof=await window.webContents.executeJavaScript(`(async()=>{
+   const wait=async(fn,code)=>{for(let i=0;i<120;i++){const ok=await fn();if(ok)return ok;await new Promise(r=>setTimeout(r,100))}throw Error(code)}
+   const input=()=>document.querySelector('[aria-label="研究问题"]')
+   const button=(label)=>[...document.querySelectorAll('button')].find(b=>b.textContent===label&&b.getClientRects().length>0)
+   button('新会话').click()
+   const composer=await wait(input,'DRAFT_INPUT')
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(composer,'未发送的研究草稿')
+   composer.dispatchEvent(new Event('input',{bubbles:true}))
+   await wait(()=>input().value==='未发送的研究草稿','DRAFT_TYPED')
+   document.querySelector('.research-conversation .attach-open').click()
+   const option=await wait(()=>[...document.querySelectorAll('dialog[open] .attach-option')].find(b=>b.textContent.includes('fixture.pdf')&&!b.disabled),'DRAFT_ATTACHMENT')
+   option.click()
+   await wait(()=>option.getAttribute('aria-pressed')==='true','DRAFT_PICKED')
+   document.querySelector('dialog[open] .attach-done').click()
+   const hasAttachment=()=>!!document.querySelector('.research-conversation .attach-chips button[aria-label="移除 fixture.pdf"]')
+   await wait(hasAttachment,'DRAFT_CHIP')
+   document.querySelector('.research-session-open').click()
+   await wait(()=>input()?.value!=='未发送的研究草稿','DRAFT_OTHER_SESSION')
+   button('新会话').click()
+   await wait(()=>input()?.value==='未发送的研究草稿'&&hasAttachment(),'DRAFT_SWITCH_RECOVERY')
+   return {text:true,attachment:true,sessionSwitch:true}
+  })()`)
+  const restarted=new Promise<void>(resolve=>window.webContents.once('did-finish-load',()=>resolve()))
+  window.webContents.reload()
+  await restarted
+  const restored=await readResearchDraft(window)
+  if(requests!==draftRequestCount)throw Error('DRAFT_REPLAY')
+  await writeFile(join(folder,'research-draft-smoke.json'),JSON.stringify({...draftProof,...restored,noSend:true},null,2))
+  await writeFile(join(folder,'research-smoke.json'),JSON.stringify({...proof,retrievalProof,embeddingCalls,requests,ownedOnly:true},null,2))
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()))}
+}
+
+
+export async function readResearchDraft(window:BrowserWindow) {
+ return window.webContents.executeJavaScript(`(async()=>{
+  const wait=async(fn,code)=>{for(let i=0;i<150;i++){const ok=await fn();if(ok)return ok;await new Promise(r=>setTimeout(r,100))}throw Error(code)}
+  const visible=element=>element&&element.getClientRects().length>0
+  const garden=await wait(()=>[...document.querySelectorAll('nav button')].find(b=>b.textContent==='Garden'&&visible(b)),'DRAFT_GARDEN')
+  garden.click()
+  const research=()=>document.querySelector('[aria-label="研究助理会话"]')
+  let opened=false
+  await wait(()=>{
+   if(visible(research()))return true
+   const assistant=[...document.querySelectorAll('[data-tab-key^="assistant:"]')].find(visible)
+   if(assistant&&!opened){opened=true;assistant.click();return false}
+   const history=[...document.querySelectorAll('.research-entry button')].find(b=>b.textContent==='历史会话'&&visible(b))
+   if(history&&!opened){opened=true;history.click()}
+   return false
+  },'DRAFT_ENTRY')
+  const composer=()=>document.querySelector('[aria-label="研究问题"]')
+  if(composer()?.value!=='未发送的研究草稿'){
+   const fresh=await wait(()=>[...document.querySelectorAll('.research-toolbar button')].find(b=>b.textContent==='新会话'),'DRAFT_NEW')
+   fresh.click()
+  }
+  await wait(()=>composer()?.value==='未发送的研究草稿'&&!!document.querySelector('.research-conversation .attach-chips button[aria-label="移除 fixture.pdf"]'),'DRAFT_RESTORE')
+  return {restored:true}
+ })()`)
 }

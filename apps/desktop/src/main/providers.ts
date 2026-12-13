@@ -82,6 +82,63 @@ export class Providers {
     if (!config) return { ok: false, code: 'CONFIG_MISSING' }
     return this.backend.request(`/v1/providers/${kind}/test`, 'POST', {}, await this.key(config))
   }
+  private webPath(version:number) {return join(this.directory,`web-${version}.enc`)}
+  private async webKey(version:number):Promise<string> {
+    try {
+      const data=await readFile(this.webPath(version))
+      if(!(await safeStorage.isAsyncEncryptionAvailable()))throw new Error('SECURE_STORAGE_UNAVAILABLE')
+      return (await safeStorage.decryptStringAsync(data)).result
+    }catch(error){
+      if((error as NodeJS.ErrnoException).code==='ENOENT')return ''
+      throw new Error('KEY_UNAVAILABLE')
+    }
+  }
+  async webSettings(){
+    await this.queue.catch(()=>{})
+    const value=await this.backend.request('/v1/research/web/settings')
+    try{return {...value,has_key:!!await this.webKey(value.version)}}
+    catch{return {...value,has_key:false,key_error:true}}
+  }
+  async webCredentials(){
+    await this.queue.catch(()=>{})
+    const value=await this.backend.request('/v1/research/web/settings')
+    if(!value.enabled)throw new Error('WEB_DISABLED')
+    return this.webKey(value.version)
+  }
+  saveWeb(input:{version:number;enabled:boolean;key?:string;clear_key?:boolean}){
+    const job=this.queue.catch(()=>{}).then(async()=>{
+      if(!input||!Number.isSafeInteger(input.version)||input.version<1||typeof input.enabled!=='boolean'||
+         (input.key!==undefined&&(typeof input.key!=='string'||input.key.length>1024||!/^[!-~]*$/.test(input.key)))||
+         (input.clear_key!==undefined&&typeof input.clear_key!=='boolean'))throw new Error('INVALID_CONFIG')
+      const path='/v1/research/web/settings'
+      const state=await this.backend.request(path)
+      if(state.version!==input.version)throw new Error('CONFIG_CONFLICT')
+      const target=this.webPath(input.version+1)
+      let ciphertext:Buffer|undefined
+      if(!input.clear_key){
+        if(input.key){
+          if(!(await safeStorage.isAsyncEncryptionAvailable()))throw new Error('SECURE_STORAGE_UNAVAILABLE')
+          ciphertext=await safeStorage.encryptStringAsync(input.key)
+        }else{
+          ciphertext=await readFile(this.webPath(input.version)).catch(error=>{
+            if(error.code==='ENOENT')return undefined
+            throw error
+          })
+        }
+      }
+      if(ciphertext){
+        await mkdir(this.directory,{recursive:true})
+        const temp=join(this.directory,randomUUID()+'.tmp')
+        try{await writeFile(temp,ciphertext,{flag:'wx'});await rename(temp,target)}
+        finally{await unlink(temp).catch(()=>{})}
+      }else await unlink(target).catch(error=>{if(error.code!=='ENOENT')throw error})
+      const saved=await this.backend.request(path,'PUT',{enabled:input.enabled,version:input.version})
+      await unlink(this.webPath(input.version)).catch(()=>{})
+      return {...saved,has_key:!!ciphertext}
+    })
+    this.queue=job
+    return job
+  }
   private profileId(id: string) { if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('INVALID_CONFIG'); return id }
   private profilePath(id:string,version:number) { return join(this.directory, `profile-${this.profileId(id)}-${version}.enc`) }
   private async profileKey(item:ModelProfile):Promise<string> {

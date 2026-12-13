@@ -1,8 +1,10 @@
+import {shell} from 'electron'
 import {runCollaborationSmoke,resumeCollaborationSmoke} from './collaboration-smoke'
 import {Collaboration} from './collaboration'
 import {runNotebooksSmoke,resumeNotebooksSmoke} from './notebooks-smoke'
-import {runResearchSmoke} from './research-smoke'
+import {readResearchDraft,runResearchSmoke} from './research-smoke'
 import {Research,ResearchMemory} from './research'
+import {runAgentBenchmark} from './agent-benchmark'
 import {runModelProfilesSmoke} from './model-profiles-smoke'
 import {runReaderNavigationSmoke} from './reader-navigation-smoke'
 import {runChatMemorySmoke} from './chat-memory-smoke'
@@ -49,7 +51,9 @@ else app.whenReady().then(async () => {
   const smokeReport = process.argv.find(arg => arg.startsWith('--report-dir='))?.slice(13)
   const readerSmoke = process.argv.includes('--yorw-smoke') && process.argv.includes('--reader-smoke') && !!smokeReport
   const workspacePath = readerSmoke ? join(smokeReport!, 'workspace') : join(app.getPath('userData'), 'workspace')
-  backend = app.isPackaged
+  backend = readerSmoke && !app.isPackaged && process.argv.includes('--frozen-backend')
+    ? new Backend(join(root,'services/api/dist/yorw-api/yorw-api.exe'),[],root,workspacePath)
+    : app.isPackaged
     ? new Backend(join(process.resourcesPath, 'backend/yorw-api/yorw-api.exe'), [], process.resourcesPath, workspacePath)
     : new Backend(join(root, 'services/api/.venv/Scripts/python.exe'), ['-m', 'yorw_api'], join(root, 'services/api/src'), workspacePath)
   const window = new BrowserWindow({ show: !process.argv.includes('--yorw-smoke'), width: 1200, height: 800, minWidth: 900, minHeight: 640, title: '知栖 Yorw', webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, offscreen: !!smokeProfile } })
@@ -167,6 +171,8 @@ else app.whenReady().then(async () => {
   ipcMain.handle('tasks:cancel', providerAction(input => documents.cancel(input)))
   ipcMain.handle('tasks:retry', providerAction(input => documents.retry(input)))
   const memory=new ResearchMemory(backend,providers)
+  ipcMain.handle('memory:semantic',providerAction(()=>memory.semantic()))
+  ipcMain.handle('memory:save-semantic',providerAction(input=>memory.saveSemantic(input)))
   ipcMain.handle('memory:view',providerAction(key=>memory.view(key)))
   ipcMain.handle('memory:edit',providerAction(input=>memory.edit(input)))
   ipcMain.handle('memory:preferences',providerAction(input=>memory.preferences(input)))
@@ -177,6 +183,12 @@ else app.whenReady().then(async () => {
   const collaboration=new Collaboration(backend)
   for(const method of ['list','get','preview','decide','candidates','topics'] as const)ipcMain.handle(`collaboration:${method}`,providerAction(input=>collaboration[method](input)))
   const research=new Research(backend,providers)
+  ipcMain.handle('research:web-settings',providerAction(()=>providers.webSettings()))
+  ipcMain.handle('research:web-save',providerAction(input=>providers.saveWeb(input)))
+  ipcMain.handle('research:web-check',providerAction(async()=>backend.request('/v1/research/web/check','POST',{},await providers.webCredentials())))
+  ipcMain.handle('research:web-decide',providerAction(input=>research.decideWeb(input)))
+  ipcMain.handle('research:web-open',providerAction(async input=>{await shell.openExternal(await research.webSource(input));return {opened:true}}))
+  ipcMain.handle('research:workspace-mcp',providerAction(action=>research.workspaceMcp(action)))
   ipcMain.handle('research:list',providerAction(()=>research.list()))
   ipcMain.handle('research:get',providerAction(input=>research.get(input)))
   ipcMain.handle('research:ask',providerAction(input=>research.ask(input)))
@@ -220,9 +232,24 @@ else app.whenReady().then(async () => {
     catch(error){await writeFile(join(smokeReport!,'notebooks-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));if(!window.isDestroyed())await writeFile(join(smokeReport!,'notebooks-error.png'),(await window.webContents.capturePage()).toPNG());await backend.stop();app.exit(1)}
     return
   }
+  if(readerSmoke && process.argv.includes('--research-draft-resume-smoke')){
+    try{
+      await writeFile(join(smokeReport!,'research-draft-resume.json'),JSON.stringify(await readResearchDraft(window)))
+      await backend.stop();app.exit(0)
+    }catch(error){
+      await writeFile(join(smokeReport!,'research-draft-resume-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}))
+      await backend.stop();app.exit(1)
+    }
+    return
+  }
   if(readerSmoke && process.argv.includes('--research-smoke')){
     try{await runResearchSmoke(window,backend,providers,smokeReport!);await backend.stop();app.exit(0)}
     catch(error){await writeFile(join(smokeReport!,'research-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
+    return
+  }
+  if(readerSmoke && process.argv.includes('--agent-benchmark')){
+    try{await runAgentBenchmark(smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){await writeFile(join(smokeReport!,'agent-benchmark-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
     return
   }
   if(readerSmoke && process.argv.includes('--model-profiles-smoke')){
@@ -295,8 +322,8 @@ else app.whenReady().then(async () => {
       const tabProof = readerSmoke && process.argv.includes('--tabs-smoke') ? await runWorkspaceTabsSmoke(window) : null
       if(tabProof)await writeFile(join(reportDir,'topic-menu-smoke.json'),JSON.stringify(await runTopicMenuSmoke(window,reportDir),null,2))
       const tabResumeProof = readerSmoke && process.argv.includes('--tabs-resume-smoke') ? await runWorkspaceTabsResumeSmoke(window) : null
-      const citationProof = readerSmoke && process.argv.includes('--tabs-citation-smoke') ? await runWorkspaceCitationSmoke(window,providers) : null
-      const chatProof = readerSmoke && process.argv.includes('--tabs-chat-smoke') ? await runWorkspaceChatSmoke(window,providers) : null
+      const citationProof = readerSmoke && process.argv.includes('--tabs-citation-smoke') ? await runWorkspaceCitationSmoke(window,providers,backend) : null
+      const chatProof = readerSmoke && process.argv.includes('--tabs-chat-smoke') ? await runWorkspaceChatSmoke(window,providers,backend) : null
       const toolResumeProof = readerSmoke && process.argv.includes('--tabs-tool-resume-smoke') ? await runWorkspaceTabsToolResumeSmoke(window) : null
       const resourceProof = readerSmoke && process.argv.includes('--tabs-resource-smoke') ? await runResourceRelationsSmoke(window, backend) : null
       const tabCloseProof = readerSmoke && process.argv.includes('--tabs-close-smoke') ? await runWorkspaceTabsCloseSmoke(window) : null

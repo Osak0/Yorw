@@ -3,23 +3,23 @@
 Original page chunks remain authoritative. Derived segments and vectors may be
 rebuilt; their text is always an exact slice, never a generated quotation.
 """
-from hashlib import sha256
 import json
 import re
-from threading import Lock
+from dataclasses import dataclass, field
+from typing import Callable
 from uuid import NAMESPACE_URL, uuid5
-
-import numpy as np
 
 from .chat import stream
 from .embedding import embed
 from .providers import ProbeError
-from .search import tokens, fingerprint
+from .search import tokens, fingerprint, vector_fingerprint, CHUNK_VERSION
 from .source_status import source_status
 from .retrieval_adapters import SQLiteLexicalRetriever, SQLiteNumpyVectorIndex
 from .metadata_retrieval import keyword_terms, metadata_ranking
 
-SEGMENT_VERSION = 'paragraph-sentence-800-v2'
+SEGMENT_VERSION = CHUNK_VERSION
+ABORT_CODES = {'CANCELLED', 'CONFIG_CHANGED', 'INTERRUPTED', 'CONTEXT_CHANGED', 'OUT_OF_SCOPE',
+               'CONFIG_CONFLICT', 'MEMORY_CHANGED', 'MATERIAL_CHANGED', 'SCOPE_CHANGED', 'INDEX_SOURCE_CHANGED'}
 MAX_SEGMENT = 800
 MAX_VECTOR_SEGMENTS = 20000
 STOP_WORDS = {'a', 'an', 'the', 'is', 'are', 'was', 'were', 'do', 'does', 'did',
@@ -113,12 +113,43 @@ def json_completion(config, key, instruction, value, max_tokens=2048, structured
         raise ProbeError('INVALID_RESPONSE') from None
 
 
+@dataclass(frozen=True)
+class RetrievalRequest:
+    query: str
+    scope: dict | None = None
+    document_id: str | None = None
+    exclude_topic: str | None = None
+    mode: str = 'keyword'
+    top_k: int = 5
+    metadata: bool = False
+    rerank: bool = False
+    min_similarity: float = .5
+
+
+@dataclass(frozen=True)
+class RetrievalContext:
+    embedding_config: dict | None = None
+    embedding_key: str = field(default='', repr=False)
+    chat_config: dict | None = None
+    chat_key: str = field(default='', repr=False)
+    check: Callable = lambda phase: None
+    embedder: Callable | None = None
+
+
+def permission(library):
+    return library.rows('SELECT semantic_enabled,semantic_decided,metadata_enabled,version FROM ai_preferences')[0]
+
+
+def authorized(prefs):
+    return bool(prefs['semantic_decided'] and prefs['semantic_enabled'])
+
+
 class EvidenceRetriever:
     def __init__(self, suggestions):
         self.suggestions = suggestions
-        self.db, self.library = suggestions.db, suggestions.library
+        self.db, self.library = suggestions.db, getattr(suggestions, 'library', suggestions)
         # Concurrent consumers share the same build/cache instead of paying twice.
-        self.index_lock = Lock()
+        self.index_lock = self.db.index_lock
         self.lexical = SQLiteLexicalRetriever(self.library)
         self.vector_index = SQLiteNumpyVectorIndex(self.library)
 
@@ -133,6 +164,10 @@ class EvidenceRetriever:
     def _catalog(self, document_id=None, exclude_topic=None, scope=None):
         records = []
         scoped = scope if scope and scope.get('mode') == 'topic' else None
+        if scope is not None and scope.get('mode') not in ('topic', 'workspace'):
+            raise ProbeError('OUT_OF_SCOPE')
+        if scoped and document_id and document_id not in scoped.get('document_ids', []):
+            raise ProbeError('OUT_OF_SCOPE')
         base = "SELECT * FROM documents WHERE deleted_at IS NULL AND extraction_status IN ('ready','partial')"
         if document_id:
             documents = self.library.rows(base + ' AND id=?', (document_id,))
@@ -207,7 +242,7 @@ class EvidenceRetriever:
                 evidence.append({**ref, 'quote': ref.get('quote', ref.get('text', ''))})
             else:
                 evidence.extend(ref.get('evidence', []))
-        return [(body[start:end], {**source, 'excerpt': body[start:end], 'evidence': evidence}) for start, end in spans(body)]
+        return [(body[start:end], {**source, 'excerpt': body[start:end], 'start_offset': start, 'end_offset': end, 'evidence': evidence}) for start, end in spans(body)]
 
     def prepare(self, document_id, exclude_topic, check, scope=None):
         check('PREPARING')
@@ -231,7 +266,10 @@ class EvidenceRetriever:
                 conn.execute('DELETE FROM knowledge_sources WHERE source_key=?', (source_key,))
                 conn.execute('INSERT INTO knowledge_sources VALUES(?,?,?,?,?)', (source_key, version, kind, identity, title))
                 for ordinal, (text, source) in enumerate(parts):
-                    sid = str(uuid5(NAMESPACE_URL, f'{source_key}:{version}:{ordinal}'))
+                    seed = f'{source_key}:{version}:{ordinal}'
+                    if kind == 'document':
+                        seed = f"{source['evidence'][0]['block_id']}:{SEGMENT_VERSION}:{source['start_offset']}:{source['end_offset']}"
+                    sid = str(uuid5(NAMESPACE_URL, seed))
                     conn.execute('INSERT INTO knowledge_segments VALUES(?,?,?,?,?)', (sid, source_key, ordinal, text, json.dumps(source)))
                     conn.execute('INSERT INTO knowledge_fts VALUES(?,?)', (sid, ' '.join(tokens(title + '\n' + text))))
         # Remove indexes for deleted documents, notes and superseded/deleted Wiki
@@ -250,28 +288,62 @@ class EvidenceRetriever:
         for row in rows:
             row['source'] = json.loads(row.pop('source_json'))
             row['source']['title'] = row['title']
+        if scope and scope.get('mode') == 'topic':
+            allowed = set(scope.get('document_ids', []))
+            for row in rows:
+                source = row['source']
+                source['evidence'] = [ref for ref in source['evidence'] if ref.get('document_id') in allowed]
         return [row for row in rows if self.available(row['source'])['available']]
 
-    def retrieve(self, query, *, document_id=None, exclude_topic=None, limit=5, scope=None,
+    def retrieve(self, request, context=None, **legacy):
+        if isinstance(request, str):
+            return self._retrieve(request, **legacy)
+        if request.mode not in ('keyword', 'hybrid') or not 1 <= request.top_k <= 20:
+            raise ProbeError('INVALID_INPUT')
+        ctx = context or RetrievalContext()
+        return self._retrieve(request.query, document_id=request.document_id, scope=request.scope,
+            exclude_topic=request.exclude_topic, limit=request.top_k, semantic=request.mode == 'hybrid',
+            strategy='metadata' if request.metadata else 'baseline', min_similarity=request.min_similarity,
+            embedding_config=ctx.embedding_config, embedding_key=ctx.embedding_key,
+            chat_config=ctx.chat_config if request.rerank else None, chat_key=ctx.chat_key,
+            check=ctx.check, embedder=ctx.embedder)
+
+    def _retrieve(self, query, *, min_similarity=.5, embedder=None, document_id=None, exclude_topic=None, limit=5, scope=None,
                  strategy='baseline', semantic=True, embedding_config=None, embedding_key='', chat_config=None, chat_key='', check=lambda phase: None):
+        prefs = permission(self.library)
+        denied = semantic and not authorized(prefs)
+        semantic = semantic and not denied
+        embedder = embedder or embed
+        external_check = check
+        rows = []
+
+        def check(phase):
+            external_check(phase)
+            if permission(self.library) != prefs:
+                raise ProbeError('CONFIG_CHANGED')
+            if phase != 'PREPARING' and any(not self.available(r['source'])['available'] for r in rows):
+                raise ProbeError('MATERIAL_CHANGED')
+
         while not self.index_lock.acquire(timeout=.1):
             check('PREPARING')
         try:
             rows = self.prepare(document_id, exclude_topic, check, scope=scope)
-            reason = None
+            reason = 'SEMANTIC_DISABLED' if denied else None
             vectors = {}
             if semantic:
                 reason = 'CONFIG_MISSING' if not embedding_config else 'KEY_MISSING' if not embedding_key else 'INDEX_TOO_LARGE' if len(rows) > MAX_VECTOR_SEGMENTS else None
                 if not reason and rows:
                     try:
-                        config_hash = fingerprint(embedding_config)
+                        config_hash = vector_fingerprint(embedding_config)
                         vectors = self.vector_index.load(config_hash, {row['id'] for row in rows})
                         missing = [row for row in rows if row['id'] not in vectors]
                         dimension = len(next(iter(vectors.values()))) if vectors else None
                         for offset in range(0, len(missing), 16):
                             check('PREPARING')
                             batch = missing[offset:offset + 16]
-                            embedded = embed(embedding_config, embedding_key, [row['title'] + '\n' + row['text'] for row in batch], dimension)
+                            if any(not self.available(r['source'])['available'] for r in batch):
+                                raise ProbeError('MATERIAL_CHANGED')
+                            embedded = embedder(embedding_config, embedding_key, [row['text'] for row in batch], dimension)
                             dimension = len(embedded[0])
                             check('PREPARING')
                             with self.db.write() as conn:
@@ -281,7 +353,7 @@ class EvidenceRetriever:
                                     self.vector_index.write(conn, row['id'], config_hash, vector)
                                     vectors[row['id']] = vector
                     except ProbeError as error:
-                        if error.code in ('CANCELLED', 'CONFIG_CHANGED', 'INTERRUPTED', 'MATERIAL_CHANGED'):
+                        if error.code in ABORT_CODES:
                             raise
                         reason = error.code
                         vectors = {}
@@ -297,16 +369,19 @@ class EvidenceRetriever:
             -int(bool(phrase) and phrase in re.sub(r'\s+', '', by_id[identity]['text'].casefold())),
             -sum(word in by_id[identity]['text'].casefold() for word in words), original_order[identity]))
         lexical = lexical[:40]
+        similarities = {}
         dense = []
         if semantic and not reason and rows:
             try:
                 check('SEARCHING')
                 dimension = len(vectors[rows[0]['id']])
-                query_vector = embed(embedding_config, embedding_key, [query], dimension)[0]
+                query_vector = embedder(embedding_config, embedding_key, [query], dimension)[0]
                 check('SEARCHING')
-                dense = self.vector_index.query(vectors, query_vector, set(by_id))
+                similarities = self.vector_index.similarities(vectors, query_vector, set(by_id))
+                dense = sorted((i for i, score in similarities.items() if score > 0 and score >= min_similarity),
+                               key=lambda i: (-similarities[i], i))[:40]
             except ProbeError as error:
-                if error.code in ('CANCELLED', 'CONFIG_CHANGED', 'INTERRUPTED'):
+                if error.code in ABORT_CODES:
                     raise
                 reason = error.code
         scores = {}
@@ -314,7 +389,8 @@ class EvidenceRetriever:
         for ranking in (lexical, dense, hints):
             for rank, identity in enumerate(ranking, 1):
                 scores[identity] = scores.get(identity, 0) + 1 / (60 + rank)
-        ranked = sorted(scores, key=lambda identity: (-scores[identity], identity))
+        dense_rank = {sid: i for i, sid in enumerate(dense)}
+        ranked = sorted(scores, key=lambda identity: (-scores[identity], dense_rank.get(identity, len(dense)), identity))
         candidates = []
         seen = set()
         for identity in ranked:
@@ -323,7 +399,7 @@ class EvidenceRetriever:
             if normalized in seen:
                 continue
             if not self.available(row['source'])['available']:
-                continue
+                raise ProbeError('MATERIAL_CHANGED')
             if any(old['source_key'] == row['source_key'] and len(set(tokens(old['text'])) & set(tokens(row['text']))) / max(1, len(set(tokens(row['text'])))) > .85 for old in candidates):
                 continue
             seen.add(normalized)
@@ -350,7 +426,7 @@ class EvidenceRetriever:
                     picks.append((item['id'], item['sentence']))
                 filtering = True
             except ProbeError as error:
-                if error.code in ('CANCELLED', 'CONFIG_CHANGED', 'INTERRUPTED'):
+                if error.code in ABORT_CODES:
                     raise
                 reason = reason or 'FILTER_UNAVAILABLE'
                 picks = [(row['id'], None) for row in candidates[:limit]]
@@ -361,9 +437,13 @@ class EvidenceRetriever:
             source = self.available(row['source'])
             if not source['available']:
                 raise ProbeError('MATERIAL_CHANGED')
-            result.append({'id': identity, 'kind': row['kind'], 'object_id': row['object_id'], 'title': row['title'],
+            methods = [name for name, ranking in [('keyword', lexical), ('semantic', dense), ('metadata', hints)] if identity in ranking]
+            result.append({'methods': methods, 'score': scores[identity], 'similarity': similarities.get(identity),
+                           'id': identity, 'kind': row['kind'], 'object_id': row['object_id'], 'title': row['title'],
                            'text': row['text'], 'source': source, **excerpt(row['text'], query, sentence_id)})
-        return {'query': query, 'items': result, 'reason': reason, 'filtered': filtering}
+        check('SEARCHING')
+        return {'mode': 'hybrid' if semantic and similarities else 'keyword',
+                'best_similarity': max(similarities.values(), default=None), 'query': query, 'items': result, 'reason': reason, 'filtered': filtering}
 
 
 # Compatibility for existing workflow/test consumers.

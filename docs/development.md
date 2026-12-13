@@ -1,6 +1,6 @@
 # 开发与复现
 
-当前范围见 [PLAN](../PLAN.md)，数据与接口约定见[架构](architecture.md)。历史记录是发生时的证据，不是当前命令清单。
+当前进度见 [PLAN](../PLAN.md)，目标与逐阶段验收见 [v1.0.0 计划](../PLAN_v1_0_0.md)，已实现的数据与接口约定见[架构](architecture.md)。
 
 ## 环境与启动
 
@@ -87,7 +87,8 @@ services/api/.venv/Scripts/python.exe scripts/verify-docling.py `
 | 文档 | 唯一职责 |
 | --- | --- |
 | README | 产品概览、快速启动和导航。 |
-| PLAN | 当前合并状态、下一步与后置范围。 |
+| [PLAN](../PLAN.md) | 当前状态、验证结果与下一步。 |
+| [v1.0.0 分阶段计划](../PLAN_v1_0_0.md) | 开发范围、技术决策、逐阶段验收与 review 流程。 |
 | AGENTS | 下次 Agent 必须遵循的少量开发约束。 |
 | product / architecture | 产品文化与体验原则 / 当前数据和通信合同。 |
 | development / user-guide | 开发复现 / 使用与能力边界。 |
@@ -95,11 +96,11 @@ services/api/.venv/Scripts/python.exe scripts/verify-docling.py `
 
 历史集中在[设计](history/design.md)、[v0.1.0](history/v0.1.0.md)、[v0.2.0 AI 改进](history/v0.2.0.md)和[v0.2.0 工作区改进](history/v0.2.0-workspace.md)。已完成计划和 A/B/C 原始记录保留路径、校验摘要与验证事实；历史命令及绝对路径不保证适用于当前源码或新克隆。
 
-CLAUDE.md 导入 AGENTS.md 作为统一开发约束，不重复维护架构和命令。历史版本名 v0.2.1 仅用于说明被并入 v0.2.0 的原计划与旧验证现场。当前应用 0.3.0，已 review 通过的最终范围见 [v0.4.0 计划](history/PLAN_v0_4_0.md#四阶段最终范围归档2026-11-15-合并)。
+CLAUDE.md 导入 AGENTS.md 作为统一开发约束，不重复维护架构和命令。历史版本名 v0.2.1 仅用于说明被并入 v0.2.0 的原计划与旧验证现场。
 
 ## 候选制品与发布流程
 
-当前分支 feature/ai-cowork-in-garden 尚未合并 main，继续开发 v0.4.0；当前进度、review 与提交状态见 [PLAN](../PLAN.md)；schema 31／应用 0.3.0；打包配置包含当前使用指南及 v0.3.0 发布说明。历史本地候选为 `release/v0.3.0-candidate-20261031`，记录见 [工作区历史](history/v0.3.0-workspace.md)。本轮未核验远端 Release。修改随包帮助后需重新打包并验证，不能按相同版本号混选旧包。
+当前分支与版本见 [PLAN](../PLAN.md)。修改随包帮助后需重新打包并验证，不能按相同版本号混选旧包。
 
 1. 完成功能与文档 review，保留已验证源码树与依赖锁指纹。
 2. 按上文重建前后端，运行类型、桌面与冻结后端回归；选择新的输出目录构建 NSIS 安装器和完整分发目录。
@@ -267,3 +268,89 @@ services/api/.venv/Scripts/python.exe -m pytest services/api/tests/test_rectific
 连接模型失败时，任务保留输入、已有输出和已生成方案，不自动重试。先在 House 对当前研究模型执行聊天与工具能力检测，再选择“重新回答”；重试是新任务，旧方案仍须核对实时状态，不能因为回复失败就推断正式修改已发生。连接超时显示 TIMEOUT，其他连接中断显示网络提示。
 
 工具返回可纠正的对象 ID 错误时，模型可在同次请求内重新查询真实对象；不要把执行中的单条工具错误当作最终任务结果。研究任务在既有 10 轮内预留最后两轮用于生成方案和说明，不继续无限浏览。信息不足时仅说明缺失，不编造正文或直接写入正式成果。
+
+## v1.0.0 阶段一专项验证
+
+在根目录按锁文件同步依赖，先按上文构建冻结后端与前端。以下命令在 PowerShell 使用新的隔离目录。测试文献导入依赖 Windows 硬链接。
+
+```powershell
+$run = [guid]::NewGuid().ToString()
+services/api/.venv/Scripts/python.exe -m pytest services/api/tests/test_selection.py services/api/tests/test_selection_service.py -q --basetemp=".cache/selection-$run"
+$report = "$PWD/.cache/selection-window-$run"
+Push-Location apps/desktop
+try {
+  & node_modules/.bin/electron.cmd . --yorw-smoke --reader-smoke --model-profiles-smoke --selection-smoke --frozen-backend "--report-dir=$report"
+} finally {
+  Pop-Location
+}
+```
+
+默认只使用本地 SSE 模型和三篇自编 TXT。检查退出码、selection.json、steps.json 和五张窗口截图。只有明确授权时才按模型专项约定同时传入 live-config 与 live-key-file，并使用隔离配置和对应的加密上下文。选文专项执行真实工具检测和研究任务，不执行独立聊天探测。完成后清理本次隔离配置中的密文副本和 Local State，不触碰原配置。
+
+## v1.0.0 阶段二专项验证
+
+沿用阶段一的隔离窗口命令。额外检查 House → 研究助理工具，执行关闭、启用和连接检测，核对 `house-mcp.png`、`steps.json` 的 house 字段。实际连接检测只协商协议、读取工具声明。模型业务验证与该检测分开记录。
+
+```powershell
+$run = [guid]::NewGuid().ToString()
+pnpm.cmd typecheck
+pnpm.cmd test
+pnpm.cmd build
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1
+services/api/.venv/Scripts/python.exe -m pytest services/api/tests -q --basetemp=".cache/harness-$run"
+```
+
+- `test_agent_harness.py` 验证 31→32 自动备份和工作区身份、重名、权限矩阵、预算与末轮保留。
+- `test_selection_service.py` 在源码与冻结进程上验证探测、关闭拒绝、重新启用、撤销进行中的授权、保留预览、工具来源和耗时、开关与方案重启持久化。
+- 对照 `test_research_service.py`、`test_research_feedback.py`、`test_tool_protocol.py` 和 `test_collaboration_service.py` 的无附件调用轨迹、错误事件、纠错及采纳行为。不要将真实库用于旧版回滚测试。
+
+## v1.0.0 阶段三专项验证
+
+迁移 033 后先重建冻结后端。用新的临时路径运行后端全量测试，并执行 pnpm typecheck、pnpm test、pnpm build。test_shared_retrieval.py 负责升级、权限、三入口、缓存、失效和历史映射，retrieval-consent.test.ts 负责首次提示、拒绝与撤销。自编语料评测使用新报告名，已有文件不会覆盖。
+
+```powershell
+services/api/.venv/Scripts/python.exe scripts/evaluate-retrieval.py --mode stage3-local --report .cache/stage3-local-review.json
+services/api/.venv/Scripts/python.exe scripts/evaluate-retrieval.py --mode stage3-hybrid --report .cache/stage3-hybrid-review.json
+```
+
+每例先清理临时库派生索引，计时一次冷查询及一次重复查询，再比较 Garden 前五项并逐条通过句柄回读。另测笔记修改后旧引用失效。Embedding 次数按批请求统计，另列包含 Agent 对照的总次数。混合组在进程内使用固定语义标签，不需要网络或真实密钥。
+
+按研究助理窗口专项准备新的隔离目录和自编 fixture.pdf，加 --frozen-backend 运行 --research-smoke。窗口夹具使用本地回环服务，显式开启临时工作区的语义检索，核对 Garden 建索引及查询、Storage 复用和单独关闭、撤销后回退。首次对话框的按钮和费用说明仍需人工复核。
+
+## v1.0.0 阶段四专项验证
+
+使用空的临时路径运行真实回环 SDK 对照。脚本模型依次处理同名文件、专题和目录范围、跨两篇原文引用、参数纠错以及预览状态。报告写入 pytest 临时目录下的 `workspace-mcp-comparison.json`，其中包含每次调用的传输、状态、重复、参数错误、耗时以及整轮输入和输出估算。测试比较全部结果，随机创建的方案和计划对象 ID 归一化后再比较。
+
+```powershell
+services/api/.venv/Scripts/python.exe -m pytest services/api/tests/test_workspace_mcp.py -q --basetemp=.cache/workspace-mcp-review
+```
+
+重建冻结后端后运行完整后端测试和桌面回归。使用阶段三的隔离 `--research-smoke --frozen-backend` 流程，报告中的 `workspaceMcp` 表示正文检索和回读均经任务授权的 MCP。House 连接检测仅核验工具声明。复验关闭、撤销和附件限制时，可运行 `test_selection_service.py` 与 `test_workspace_mcp.py`。
+
+## v1.0.0 阶段五专项验证
+
+迁移 034 后重建冻结服务，运行全量后端与桌面回归。test_web_research.py 通过受控模型验证逐项批准、恢复预算、混合引用和撤销。test_web_provider.py 用本机 MCP 验证请求参数、错误映射和搜索与正文的分离。冻结窗口 `--research-smoke` 的 web-research-smoke.json 记录默认关闭、真实参数展示、批次内分别拒绝和无网页来源。
+
+已授权发送固定公开问题时，可使用以下脚本。脚本不接触工作区、密钥或登录配置，输出来源 URL 语法检查、官方来源排名、正文可得率、片段是否包含预设词与端到端耗时。服务报告无密钥配额耗尽时停止该组。
+
+```powershell
+services/api/.venv/Scripts/python.exe scripts/evaluate-web-research.py --report .cache/web-review.json
+```
+
+## v1.0.0 阶段六专项验证
+
+`services/api/tests/fixtures/agent_phase6.json` 保存三篇自编文本、30 项任务、其中 10 项真实评测任务及冻结的基础判分。执行前保存了阶段五 Agent 文件及语料指纹，见 `.cache/s6-baseline/manifest.json`。先重建冻结服务，再运行全量后端、桌面与隔离烟测。
+
+```powershell
+services/api/.venv/Scripts/python.exe -m pytest services/api/tests/test_agent_optimization.py services/api/tests/test_agent_corpus.py -q --basetemp=.cache/agent-review
+```
+
+定向测试逐项生成 baseline／optimized 的 metrics.json。另对代表性任务分别只启用工具路由、并发或上下文压缩，保存 ablation.json。脚本模型可验证能力、约束与上下文开销，实际模型表现以配对实测为准。
+
+真实模型复验使用 `--yorw-smoke --reader-smoke --agent-benchmark` 和新的隔离报告目录。仅在已授权时采用既有安全存储流程传入 `--live-config` 与 `--live-key-file`，试跑可额外加 `--agent-benchmark-pilot`。冻结用例限定原三篇自编材料，Python 评测脚本从主进程私有 stdin 接收凭据，不输出密钥、模型原文或隐藏推理。每变体每题三次，交替运行顺序，不复用会话和索引。报告按供应商实际 usage 统计 Token，缺失时单列估算。真实对照使用相同本机工具传输，窗口烟测独立验证 Workspace MCP。
+
+## v1.0.0 阶段七专项验证
+
+追加迁移 035 后重建冻结后端，并执行完整回归。test_memory_recall.py 覆盖关键词优先级、相似专题、外部授权及缓存隔离、忘记后历史回流、重启恢复。目录内 memory-metrics.json 记录自编问句的召回、无关引入、纠正优先与上下文占用。test_research_memory.py 继续核对预算不足、来源变化、SQLite 与导出、后台维护及旧库升级。
+
+隔离窗口运行 `--research-smoke`。保留本轮报告目录，再加 `--research-draft-resume-smoke` 单独重新启动，检查输入、附件、重新打开与无自动发送。只有已授权调用已有聊天模型时，才在新的隔离目录启用 `--model-profiles-smoke --live-memory`，使用三条自编记忆检查跨会话、纠正和遗忘。记忆 Embedding 保持关闭。

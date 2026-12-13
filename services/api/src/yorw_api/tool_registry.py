@@ -16,6 +16,9 @@ class ToolSpec:
     validate: Callable[[dict], dict]
     execute: Callable[[dict], dict]
 
+    transport: str = 'native'
+    permission: str = 'read'
+
     def schema(self):
         return {'type': 'function', 'function': {
             'name': self.name, 'description': self.description,
@@ -27,6 +30,8 @@ class ToolRegistry:
         self.specs = {}
 
     def register(self, spec):
+        if spec.transport not in ('native','mcp') or spec.permission not in ('read','selected','preview','memory','web'):
+            raise ValueError('INVALID_TOOL_POLICY')
         if spec.name in self.specs:
             raise ValueError('DUPLICATE_TOOL')
         self.specs[spec.name] = spec

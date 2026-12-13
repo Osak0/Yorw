@@ -1,5 +1,7 @@
 import {ContextHelp,useSuccessExpiry} from './WorkspaceUI'
 import {ModelProfiles} from './ModelProfiles'
+import {WebResearchSettings} from './WebResearch'
+import {WorkspaceMcpPanel} from './WorkspaceMcpPanel'
 import {SettingsIcon} from './SettingsIcon'
 import {EnrichmentSettingsPanel} from './EnrichmentPanel'
 import React, { useEffect, useState } from 'react'
@@ -7,7 +9,7 @@ import type { ParserCapability, ParserSettings, ParserStatus, ProviderConfig, Pr
 import {WorkspacePanel} from './WorkspacePanel'
 import type {AiPreferences} from '../shared/status'
 
-export const houseTitles:Record<string,string> = {parsers:'文献解析与预览',chat:'聊天模型',models:'研究助理模型',retrieval:'检索',data:'数据与导出'}
+export const houseTitles:Record<string,string> = {parsers:'文献解析与预览',chat:'聊天模型',models:'研究助理模型',mcp:'研究助理工具',web:'联网检索',retrieval:'检索',data:'数据与导出'}
 export const houseForms = new Map<string,{dirty:boolean;save:()=>Promise<boolean>}>()
 function useHouseForm(id:string,dirty:boolean,save:()=>Promise<boolean>){
   useEffect(()=>{houseForms.set(id,{dirty,save});return()=>{houseForms.delete(id)}},[id,dirty,save])
@@ -75,7 +77,7 @@ function AiSettings({active}:{active:boolean}){ const [saved,setSaved]=useState<
   catch{setNotice('设置未保存，请重试。')}finally{setBusy(false)}
  }
  useSuccessExpiry(notice,()=>setNotice(''),notice==='已保存。')
- return <section className="provider"><h2>检索设置</h2><label className="check"><input aria-label="语义检索" type="checkbox" checked={saved?.semantic_enabled??true} disabled={!saved||busy} onChange={event=>void change(event.target.checked)}/>语义检索</label><p>结合问题含义查找相关内容。关闭后使用本地文字匹配。</p><label className="check"><input aria-label="元数据辅助检索" type="checkbox" checked={saved?.metadata_enabled??false} disabled={!saved||busy} onChange={event=>void change(saved?.semantic_enabled??false,event.target.checked)}/>元数据辅助检索（试用）</label><ContextHelp label="元数据检索说明"><p>使用标题、人工资料和有效的 AI 整理辅助查找，回答仍引用原文。默认关闭。</p></ContextHelp><p role="status">{notice}</p></section>
+ return <section className="provider"><h2>检索设置</h2><label className="check"><input aria-label="语义检索" type="checkbox" checked={saved?.semantic_enabled??false} disabled={!saved||busy} onChange={event=>void change(event.target.checked)}/>语义检索</label><p>开启即允许将查询和当前范围内的文献、笔记正文分段发送给配置的 Embedding 服务，可能产生费用。向量保存在本机。关闭即可撤销授权，改用本地文字匹配。</p><label className="check"><input aria-label="元数据辅助检索" type="checkbox" checked={saved?.metadata_enabled??false} disabled={!saved||busy} onChange={event=>void change(saved?.semantic_enabled??false,event.target.checked)}/>元数据辅助检索（试用）</label><ContextHelp label="元数据检索说明"><p>使用标题、人工资料和有效的 AI 整理辅助查找，回答仍引用原文。默认关闭。</p></ContextHelp><p role="status">{notice}</p></section>
 }
 const parserStateLabel: Record<ParserCapability['state'], string> = {
   builtin: '内置可用', external: '外部可用', component_missing: '组件缺失', unsupported: '不支持'
@@ -174,8 +176,8 @@ export function House({active=true, page, onOpen}:{active?:boolean;page?:string;
   useEffect(() => { void load() }, [])
   if(!page)return <section className="house-home" aria-label="工作区设置"><header className="house-home-header"><h1>工作区设置</h1></header><div className="house-entries">{Object.entries(houseTitles).map(([id,title])=>{
     const config=configs?.find(c=>c.kind===(id==='chat'?'chat':'embedding'))
-    const state=id==='models'?'多配置与能力检测':id==='parsers'?'基础解析已内置':id==='data'?'本机保存':config?config.model:configs?'尚未配置':'正在读取…'
-    return <button type="button" key={id} onClick={()=>onOpen?.(id)}><span className="house-entry-icon"><SettingsIcon kind={id}/></span><span className="house-entry-copy"><strong>{title}</strong><small>{id==='parsers'?'原件预览、可选组件与自动整理':id==='chat'?'聊天服务、密钥与连接测试':id==='models'?'研究与记忆模型、工具闭环检测':id==='retrieval'?'语义检索与 Embedding 服务':'数据位置、笔记与专题导出'}</small></span><span className="house-entry-status">{state}</span><span className="house-entry-chevron" aria-hidden="true">›</span></button>
+    const state=id==='mcp'?'本机服务':id==='models'?'多配置与能力检测':id==='parsers'?'基础解析已内置':id==='data'?'本机保存':config?config.model:configs?'尚未配置':'正在读取…'
+    return <button type="button" key={id} onClick={()=>onOpen?.(id)}><span className="house-entry-icon"><SettingsIcon kind={id}/></span><span className="house-entry-copy"><strong>{title}</strong><small>{id==='parsers'?'原件预览、可选组件与自动整理':id==='chat'?'聊天服务、密钥与连接测试':id==='mcp'?'文献读取、连接检测与授权':id==='models'?'研究与记忆模型、工具闭环检测':id==='web'?'Exa、逐次授权与连接检测':id==='retrieval'?'语义检索与 Embedding 服务':'数据位置、笔记与专题导出'}</small></span><span className="house-entry-status">{state}</span><span className="house-entry-chevron" aria-hidden="true">›</span></button>
   })}</div></section>
-  return <div className="house-settings-page"><header className="house-settings-header"><h1>{houseTitles[page]}</h1></header>{page==='parsers'&&<><ParserPanel active={active}/><EnrichmentSettingsPanel/></>} {page==='retrieval'&&<AiSettings active={active}/>}{notice&&<p role="status">{notice}</p>}{configs&&(page==='chat'||page==='retrieval')&&<ProviderForm kind={page==='chat'?'chat':'embedding'} saved={configs.find(config=>config.kind===(page==='chat'?'chat':'embedding'))} onSaved={saved=>setConfigs(previous=>[...(previous??[]).filter(config=>config.kind!==saved.kind),saved])}/>} {page==='models'&&<ModelProfiles/>} {page==='data'&&<WorkspacePanel active={active}/>}</div>
+  return <div className="house-settings-page"><header className="house-settings-header"><h1>{houseTitles[page]}</h1></header>{page==='parsers'&&<><ParserPanel active={active}/><EnrichmentSettingsPanel/></>} {page==='retrieval'&&<AiSettings active={active}/>}{notice&&<p role="status">{notice}</p>}{configs&&(page==='chat'||page==='retrieval')&&<ProviderForm kind={page==='chat'?'chat':'embedding'} saved={configs.find(config=>config.kind===(page==='chat'?'chat':'embedding'))} onSaved={saved=>setConfigs(previous=>[...(previous??[]).filter(config=>config.kind!==saved.kind),saved])}/>} {page==='models'&&<ModelProfiles/>}{page==='mcp'&&<WorkspaceMcpPanel active={active}/>} {page==='web'&&<WebResearchSettings active={active}/> } {page==='data'&&<WorkspacePanel active={active}/>}</div>
 }

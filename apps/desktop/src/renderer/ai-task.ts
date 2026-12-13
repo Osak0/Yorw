@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import type {AiInput,AiScope,AiTask} from '../shared/status'
+import {searchReason} from './search-reason'
 import {generationError} from './generation-status'
 
 export function aiError(code:string):string{
@@ -19,12 +20,12 @@ export function useAiTask(kind:AiInput['kind'],target:string){
   void refresh();const timer=setInterval(refresh,750)
   return()=>{epoch.current++;clearInterval(timer)}
  },[kind,target])
- async function start(text:string,base_revision_id?:string,scope?:AiScope){
+ async function start(text:string,base_revision_id?:string,scope?:AiScope,semantic?:boolean){
   if(pending.current)return false
-  const token=epoch.current,signature=JSON.stringify({kind,target,text,base_revision_id,scope})
+  const token=epoch.current,signature=JSON.stringify({kind,target,text,base_revision_id,scope,semantic})
   if(!request.current||request.current.signature!==signature||request.current.terminal)request.current={signature,id:crypto.randomUUID()}
   pending.current=true;setSubmitting(true);setNotice('');setTask(null)
-  try{const result=await window.yorw.ai.run({kind,target_id:target,text,base_revision_id,scope,request_id:request.current.id})
+  try{const result=await window.yorw.ai.run({kind,target_id:target,text,base_revision_id,scope,semantic,request_id:request.current.id})
    if(token!==epoch.current)return false
    if(result.ok){setTask(result.value);if(request.current)request.current.terminal=!['queued','running'].includes(result.value.status)}else{request.current=null;setNotice(aiError(result.code))}
    return result.ok
@@ -35,5 +36,6 @@ export function useAiTask(kind:AiInput['kind'],target:string){
  async function cancel(){if(!task)return;try{const result=await window.yorw.ai.cancel(task.id);if(result.ok)setTask(result.value);else setNotice(aiError(result.code))}catch{setNotice('取消未完成，请重试。')}}
  const running=submitting||!!task&&['queued','running'].includes(task.status)
  const error=task&&['failed','interrupted'].includes(task.status)?aiError(task.error?.code??task.stage):task?.status==='cancelled'?'已取消。':''
- return {task,running,start,cancel,notice:notice||error||(running?phaseLabel(task?.stage??'PREPARING'):'')}
+ const fallback=kind!=='search'&&task?.result?.reason?searchReason(task.result.reason):''
+ return {task,running,start,cancel,notice:notice||error||fallback||(running?phaseLabel(task?.stage??'PREPARING'):'')}
 }

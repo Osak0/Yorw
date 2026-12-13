@@ -1,3 +1,4 @@
+import {SelectionSummary} from './ResearchAttachments'
 import React, {useEffect, useState} from 'react'
 import type {CollaborationProposal, RelationCandidate} from '../shared/status'
 import {openProposal, PROPOSAL_CHANGED} from './proposal-launch'
@@ -29,7 +30,7 @@ export function ProposalCard({initial}: {initial: CollaborationProposal; onChang
   const status = item.stale ? '需要重新预览' : proposalStatus[item.status] ?? item.status
   return <section className="proposal-summary" aria-label="资料修改方案">
     <div className="proposal-summary-copy">
-      <strong>{proposalTitle(item)}</strong>
+      <SelectionSummary item={item}/>{!item.selected_documents?.length&&<strong>{proposalTitle(item)}</strong>}
       <small>共 {item.operations.length} 项操作</small>
     </div>
     <span className={`proposal-state ${item.status}${item.stale ? ' stale' : ''}`}>{status}</span>

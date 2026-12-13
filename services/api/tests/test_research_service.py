@@ -29,7 +29,7 @@ def test_research_http_tool_cycle_persistence_and_no_automatic_restart(frozen,tm
     try:
         workspace=tmp_path/'workspace';pid=str(uuid4())
         with running(frozen,workspace) as (request,upload):
-            assert request('/v1/health')['schema_version']==31
+            assert request('/v1/health')['schema_version']==35
             did=upload(pdf_bytes())
             request('/v1/providers/profiles/'+pid,'PUT',{'name':'Fixture','provider':'compatible','base_url':f'http://127.0.0.1:{server.server_port}','model':'fixture','version':0})
             check=request('/v1/providers/profiles/'+pid+'/checks/tools','POST',{},key='fixture')
@@ -48,7 +48,9 @@ def test_research_http_tool_cycle_persistence_and_no_automatic_restart(frozen,tm
             assert view['items'][0]['sources'][0]['document_id']==did
             assert view['items'][0]['sources'][0]['available']
             assert request('/v1/research/ask','POST',body,key='fixture')==started
-            assert len(request('/v1/research/sessions/'+sid+'/events')['items'])==4
+            events=request('/v1/research/sessions/'+sid+'/events')['items']
+            assert [event['kind'] for event in events]==['started','tool','agent_progress','tool','agent_progress','completed']
+            assert events[-2]['data']=={'round':2,'remaining_turns':8,'remaining_calls':22}
             before=len(count)
         with running(frozen,workspace) as (request,_):
             view=request('/v1/research/sessions/'+sid)

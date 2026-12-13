@@ -57,7 +57,7 @@ def test_correctable_argument_error_is_fed_back_then_corrected(library):
         assert records[1]['summary']['id'] == document
         assert task['usage']['corrections'] == 1
         assert task['usage']['tool_calls'] == 2
-        assert library.db.version == 31
+        assert library.db.version == 35
         assert library.rows('SELECT count(*) AS n FROM research_tool_calls')[0]['n'] == 2
         feedback = next(message for message in seen[1] if message['role'] == 'tool')
         assert feedback['tool_call_id'] == 'bad' and json.loads(feedback['content'])['correctable'] is True

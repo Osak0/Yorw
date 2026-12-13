@@ -54,3 +54,9 @@
 .research-partition-items .research-session-open{padding:7px 6px}
 .research-partition-empty{margin:2px 4px 4px;font-size:12px;line-height:1.6;color:#7b8796}
 
+
+.research-web{margin:12px 0;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:6px}
+.research-web h3{margin:0}
+.research-web-item{margin:8px 0}
+.research-web-item button{margin-right:8px}
+.research-web-argument{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}

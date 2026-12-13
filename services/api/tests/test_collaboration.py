@@ -249,7 +249,7 @@ def test_28_upgrade_backup_repeat_and_immutable_history(tmp_path):
     before=db.connection.execute('SELECT * FROM revisions').fetchall();lib.close();db.close()
     for _ in range(2):
         db=Database(workspace)
-        assert db.version==31
+        assert db.version==35
         assert db.connection.execute('SELECT * FROM revisions').fetchall()==before
         assert list((workspace.root/'backups').glob('*.sqlite3'))
         assert db.connection.execute('SELECT COUNT(*) FROM collaboration_proposals').fetchone()[0]==0

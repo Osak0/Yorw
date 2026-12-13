@@ -14,7 +14,7 @@ from .research_tools import ResearchTools
 from .chat_history import clip,tokens
 from .model_transport import _stream_turn
 
-MEMORY_BUDGET=4000
+from .memory_recall import MEMORY_BUDGET, MemoryRecall, SemanticChoice
 HISTORY_BUDGET=4000
 
 
@@ -57,6 +57,7 @@ class ResearchMemory:
     def __init__(self,library,clock=time.time):
         self.library,self.db,self.clock=library,library.db,clock
         self.interrupt=None
+        self.recall=MemoryRecall(self)
         self.lock=Lock();self.active=False;self.closed=Event();self.worker=None
 
     def rows(self,sql,args=()):return self.library.rows(sql,args)
@@ -85,15 +86,27 @@ class ResearchMemory:
     def excluded(self,kind,identity):
         return bool(self.rows('SELECT 1 FROM research_memory_exclusions WHERE object_kind=? AND object_id=?',(kind,str(identity))))
 
+    def event_excluded(self,event):
+        if self.excluded('event',event['id']) or self.excluded(event['kind'],event['object_id']):
+            return True
+        # Migration snapshots and normal journal events can refer to one
+        # source/version. Forgetting either excludes the other aliases.
+        return bool(self.rows(
+            "SELECT 1 FROM research_activity e JOIN research_memory_exclusions x "
+            "ON x.object_kind='event' AND x.object_id=CAST(e.id AS TEXT) "
+            "WHERE e.kind=? AND e.object_id=? AND e.object_version=? LIMIT 1",
+            (event['kind'],event['object_id'],event['object_version'])))
+
     def event_valid(self,event,tools):
-        if self.excluded('event',event['id']) or self.excluded(event['kind'],event['object_id']):return False
+        if self.event_excluded(event):
+            return False
         kind,identity,version=event['kind'],event['object_id'],event['object_version']
         payload=json.loads(event['payload_json'])
         if kind=='proposal':
             origin=payload.get('origin') or {}
             if origin.get('task_id'):
                 task=self.rows('SELECT session_id FROM research_tasks WHERE id=?',(origin['task_id'],))
-                if not task or not self.history_allowed(origin['task_id'],task[0]['session_id']):return False
+                if not task or not self.history_allowed(origin['task_id'],task[0]['session_id'],tools):return False
             allowed={'document':{r['id'] for r in tools.initial['documents']},'topic':{r['id'] for r in tools.initial['topics']},'note':{r['id'] for r in tools.initial['notes']+tools.initial['notebooks']}}
             for obj in payload.get('objects') or []:
                 if obj.get('kind')=='relation':
@@ -104,7 +117,7 @@ class ResearchMemory:
             if related not in {r['id'] for r in tools.initial['topics']} or not self.rows('SELECT 1 FROM topic_relations WHERE low_id=? AND high_id=?',tuple(sorted((event['topic_id'],related)))):return False
         if kind=='research':
             rows=self.rows('SELECT t.status,s.deleted_at FROM research_tasks t JOIN research_sessions s ON s.id=t.session_id WHERE t.id=?',(identity,))
-            if not rows or rows[0]['deleted_at'] or rows[0]['status']!=version or self.excluded('session',payload.get('session_id')):return False
+            if not rows or rows[0]['deleted_at'] or rows[0]['status']!=version or not self.history_allowed(identity,payload.get('session_id'),tools):return False
             if any(not tools.available(s) for s in payload.get('sources',[])):return False
         elif kind=='message':
             rows=self.rows('SELECT status FROM messages WHERE id=?',(identity,))
@@ -130,9 +143,9 @@ class ResearchMemory:
         if event['topic_id'] and event['topic_id'] not in {t['id'] for t in tools.initial['topics']}:return False
         return True
 
-    def activity(self,key,query='',after=0,limit=200,full=False):
+    def activity(self,key,query='',after=0,limit=200,full=False,tools=None):
         key=scope_key(key);scope={'mode':'workspace','topic_id':None} if key=='global' else {'mode':'topic','topic_id':key}
-        tools=ResearchTools(self.library,scope)
+        tools=tools or ResearchTools(self.library,scope)
         sql='SELECT * FROM research_activity WHERE id>?';args=[after]
         if query:sql+=' AND instr(lower(summary||payload_json),lower(?))>0';args.append(query)
         events=self.rows(sql+' ORDER BY id DESC'+('' if full or query else ' LIMIT 2000'),tuple(args))
@@ -145,9 +158,9 @@ class ResearchMemory:
             if not full and len(result)>=limit:break
         return list(reversed(result))
 
-    def entries(self,key,scope=None):
+    def entries(self,key,scope=None,tools=None):
         key=scope_key(key)
-        tools=ResearchTools(self.library,scope or ({'mode':'workspace','topic_id':None} if key=='global' else {'mode':'topic','topic_id':key}))
+        tools=tools or ResearchTools(self.library,scope or ({'mode':'workspace','topic_id':None} if key=='global' else {'mode':'topic','topic_id':key}))
         result=[]
         for entry in self.rows('SELECT * FROM research_memory_entries WHERE scope_key=? AND forgotten=0 ORDER BY pinned DESC,created_at DESC,id',(key,)):
             if entry['certainty']=='index':
@@ -176,7 +189,8 @@ class ResearchMemory:
 
     def invalidate_tasks(self,conn,key):
         # Workspace tasks can have seen every topic; topic tasks can have seen descendants.
-        for task in self.rows("SELECT id,session_id,scope_json FROM research_tasks WHERE status='running'"):
+        for task in self.rows("SELECT id,session_id,scope_json FROM research_tasks WHERE status='running' "
+                              "AND coalesce(json_array_length(request_json,'$.selected_document_ids'),0)=0"):
             scope=json.loads(task['scope_json'])
             affected=key=='global' or scope['mode']=='workspace' or scope.get('topic_id')==key
             if not affected and scope['mode']=='topic':
@@ -188,7 +202,7 @@ class ResearchMemory:
 
     def edit(self,key,value):
         key=scope_key(key);state=self.state(key)
-        if value.action not in ('correct','forget','restore','reintroduce'):raise HTTPException(422,detail='INVALID_INPUT')
+        if value.action not in ('correct','forget','restore','reintroduce','pin','unpin'):raise HTTPException(422,detail='INVALID_INPUT')
         with self.db.write() as conn:
             if self.state_no_write(key)['content_version']!=value.version:raise HTTPException(409,detail='MEMORY_CONFLICT')
             self.save_version(conn,key)
@@ -197,7 +211,11 @@ class ResearchMemory:
                 rows=self.rows('SELECT * FROM research_memory_entries WHERE id=? AND scope_key=?',(str(value.entry_id),key))
                 if not rows:raise HTTPException(404,detail='MEMORY_NOT_FOUND')
                 entry=rows[0]
-                if value.action=='reintroduce':
+                if value.action in ('pin','unpin'):
+                    if entry['forgotten'] or entry['certainty']=='index' or (entry['revision_kind']=='correction' and value.action=='unpin'):
+                        raise HTTPException(409,detail='INVALID_INPUT')
+                    conn.execute('UPDATE research_memory_entries SET pinned=? WHERE id=?',(value.action=='pin',entry['id']))
+                elif value.action=='reintroduce':
                     if entry['certainty']=='index':conn.execute("DELETE FROM research_memory_exclusions WHERE object_kind='index' AND object_id=?",(key,))
                     # Explicit reintroduction removes only this entry's linked exclusions.
                     for identity in json.loads(entry['event_ids_json']):conn.execute("DELETE FROM research_memory_exclusions WHERE object_kind='event' AND object_id=?",(str(identity),))
@@ -207,13 +225,16 @@ class ResearchMemory:
                     if entry['certainty']=='index':conn.execute('INSERT OR IGNORE INTO research_memory_exclusions VALUES(?,?,?)',('index',key,now()))
                     for identity in json.loads(entry['event_ids_json']):conn.execute('INSERT OR IGNORE INTO research_memory_exclusions VALUES(?,?,?)',('event',str(identity),now()))
                     if value.action=='correct' and value.text and value.text.strip():
-                        conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,pinned,created_at) VALUES(?,?,?,?,1,?)',(str(uuid4()),key,value.text.strip(),'user_statement',now()))
+                        conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,pinned,created_at,revision_kind) VALUES(?,?,?,?,1,?,\'correction\')',(str(uuid4()),key,value.text.strip(),'user_statement',now()))
             elif value.text and value.action=='correct':
-                conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,pinned,created_at) VALUES(?,?,?,?,1,?)',(str(uuid4()),key,value.text.strip(),'user_statement',now()))
-            if value.action=='forget' and value.source_kind and value.source_id:
+                conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,pinned,created_at,revision_kind) VALUES(?,?,?,?,1,?,\'correction\')',(str(uuid4()),key,value.text.strip(),'user_statement',now()))
+            if value.action in ('forget','correct') and value.source_kind and value.source_id:
                 if value.source_kind not in ('event','research','message','session'):raise HTTPException(422,detail='INVALID_INPUT')
                 if value.source_kind=='event':
-                    if not self.rows('SELECT id FROM research_activity WHERE id=?',(value.source_id,)):raise HTTPException(404,detail='MEMORY_NOT_FOUND')
+                    rows=self.rows('SELECT * FROM research_activity WHERE id=?',(value.source_id,))
+                    scope={'mode':'workspace'} if key=='global' else {'mode':'topic','topic_id':key}
+                    if not rows or not self.event_valid(rows[0],ResearchTools(self.library,scope)):
+                        raise HTTPException(404,detail='MEMORY_NOT_FOUND')
                 else:
                     try:UUID(value.source_id)
                     except ValueError:raise HTTPException(422,detail='INVALID_INPUT') from None
@@ -229,53 +250,68 @@ class ResearchMemory:
                 for entry in snapshot['entries']:
                     # Restoration cannot silently revive an explicitly forgotten object.
                     conn.execute('INSERT OR IGNORE INTO research_memory_entries(id,scope_key,text_md,certainty,event_ids_json,source_refs_json,pinned,forgotten,created_at) VALUES(?,?,?,?,?,?,1,0,?)',(entry['id'],key,entry['text_md'],entry['certainty'],entry['event_ids_json'],entry['source_refs_json'],entry['created_at']))
+            conn.execute('DELETE FROM research_memory_vectors')
             conn.execute('UPDATE research_memory_state SET content_version=content_version+1,updated_at=? WHERE scope_key=?',(now(),key))
             conn.execute('INSERT INTO research_activity(event_key,kind,object_id,object_version,topic_id,summary,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?)',('memory:'+str(uuid4()),'memory_edit',key,str(value.version+1),None if key=='global' else key,'研究记忆：'+value.action,json.dumps({'action':value.action}),now()))
-            self.invalidate_tasks(conn,'global' if value.action in ('forget','reintroduce') else key)
+            self.invalidate_tasks(conn,'global' if value.source_id or value.action in ('forget','reintroduce') else key)
         return self.view(key)
 
     def state_no_write(self,key):return self.rows('SELECT * FROM research_memory_state WHERE scope_key=?',(key,))[0]
 
-    def history_allowed(self,task_id,session_id):
-        if self.excluded('research',task_id) or self.excluded('session',session_id):return False
-        return not any(self.excluded('event',r['id']) for r in self.rows("SELECT id FROM research_activity WHERE kind='research' AND object_id=?",(task_id,)))
+    def history_allowed(self,task_id,session_id,tools=None):
+        from .memory_recall import digest
+        pending=[(task_id,session_id)]
+        checked=set()
+        while pending:
+            current,session=pending.pop()
+            if current in checked:
+                continue
+            checked.add(current)
+            if self.excluded('research',current) or self.excluded('session',session):
+                return False
+            own=self.rows("SELECT * FROM research_activity WHERE kind='research' AND object_id=?",(current,))
+            if any(self.event_excluded(row) for row in own):
+                return False
+            rows=self.rows('SELECT memory_recall_json,sources_json FROM research_tasks WHERE id=?',(current,))
+            if tools and rows and any(not tools.available(source) for source in json.loads(rows[0]['sources_json'])):
+                return False
+            for reference in json.loads(rows[0]['memory_recall_json']) if rows else []:
+                if reference.get('kind')=='history':
+                    pending.append((reference['task_id'],reference['session_id']))
+                    continue
+                if reference.get('kind')=='guide':
+                    live=self.rows('SELECT user_guide FROM research_memory_state WHERE scope_key=?',(reference['scope'],))
+                    if not live or digest(live[0]['user_guide'])!=reference['digest']:
+                        return False
+                    continue
+                identity=reference['id']
+                if identity.startswith('event-'):
+                    event_ids=[int(identity.removeprefix('event-'))]
+                else:
+                    entries=self.rows('SELECT forgotten,event_ids_json,source_refs_json FROM research_memory_entries WHERE id=?',(identity,))
+                    if not entries or entries[0]['forgotten']:
+                        return False
+                    if tools and any(not tools.available(source) for source in json.loads(entries[0]['source_refs_json'])):
+                        return False
+                    event_ids=json.loads(entries[0]['event_ids_json'])
+                for event_id in event_ids:
+                    live=self.rows('SELECT * FROM research_activity WHERE id=?',(event_id,))
+                    if not live or self.event_excluded(live[0]):
+                        return False
+                    event=live[0]
+                    if event['kind']=='research':
+                        pending.append((event['object_id'],json.loads(event['payload_json']).get('session_id')))
+                    elif tools and event['kind'] in ('document','metadata','note','topic','message') and not self.event_valid(event,tools):
+                        return False
+        return True
 
     def search(self,scope,query):
         key=scope.get('topic_id') or 'global'
         events=self.activity(key,query=query,limit=8)
         return {'items':[{'id':e['id'],'kind':e['kind'],'summary':e['summary'],'text':clip(json.loads(e['payload_json']).get('question') or e['summary'],600),'created_at':e['created_at'],'nature':'unverified_history'} for e in events]}
 
-    def context(self,scope,question):
-        global_state=self.state('global');keys=['global']
-        if scope['mode']=='topic':
-            tools=ResearchTools(self.library,scope)
-            keys += [t['id'] for t in tools.initial['topics']]
-        else:keys += [r['scope_key'] for r in self.rows("SELECT scope_key FROM research_memory_state WHERE scope_key<>'global'") if self.rows('SELECT id FROM topics WHERE id=? AND deleted_at IS NULL AND notebook_only=0',(r['scope_key'],))]
-        guides=[];entries=[];versions={};seen=set()
-        for key in keys:
-            state=self.state(key)
-            versions[key]=state['content_version']
-            if state['user_guide'].strip():guides.append({'scope':key,'guide':state['user_guide']})
-            for entry in self.entries(key,scope):
-                if entry['id'] not in seen:entries.append(entry);seen.add(entry['id'])
-        guide_json=json.dumps({'guides':guides,'memory':[]},ensure_ascii=False)
-        if tokens(guide_json)>MEMORY_BUDGET:raise ProbeError('GUIDE_TOO_LONG')
-        terms=set(re.findall(r'[a-zA-Z0-9_]+|[\u4e00-\u9fff]{1,6}',question.lower()))
-        entries.sort(key=lambda e:(-e['pinned'],-sum(t in e['text_md'].lower() for t in terms),e['id']))
-        content={'guides':guides,'memory':[]}
-        for entry in entries:
-            candidate={'id':entry['id'],'scope':entry['scope_key'],'certainty':entry['certainty'],'text':entry['text_md'],'progress':entry.get('progress',{})}
-            if tokens(json.dumps({**content,'memory':content['memory']+[candidate]},ensure_ascii=False))<=MEMORY_BUDGET:content['memory'].append(candidate)
-            elif entry['pinned']:raise ProbeError('GUIDE_TOO_LONG')
-        # Relevant not-yet-compressed event snippets supplement old summaries, never full logs.
-        key=scope.get('topic_id') or 'global'
-        relevant=self.activity(key,limit=100)
-        for event in reversed(relevant):
-            if not any(t in (event['summary']+event['payload_json']).lower() for t in terms):continue
-            payload=json.loads(event['payload_json']);text=payload.get('question') or event['summary']
-            candidate={'id':'event-'+str(event['id']),'scope':key,'certainty':'unconfirmed_context','text':clip(text,500)}
-            if tokens(json.dumps({**content,'memory':content['memory']+[candidate]},ensure_ascii=False))<=MEMORY_BUDGET:content['memory'].append(candidate)
-        return content,versions
+    def context(self,scope,question,credentials=None,check=lambda:None):
+        return self.recall.context(scope,question,credentials,check)
 
     def local_summary(self,key,events):
         if key=='global':
@@ -305,7 +341,7 @@ class ResearchMemory:
             for item in proposed[:12]:
                 refs=[]
                 for identity in item['event_ids']:refs+=json.loads(live[identity]['payload_json']).get('sources',[]) if live[identity]['kind']=='research' else []
-                conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,event_ids_json,source_refs_json,task_json,created_at) VALUES(?,?,?,?,?,?,?,?)',(str(uuid4()),key,clip(re.sub(r'\[S\d+\]','',item['text']),1000),item['certainty'],json.dumps(item['event_ids']),json.dumps(refs),json.dumps(item.get('progress',{}),ensure_ascii=False),now()))
+                conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,event_ids_json,source_refs_json,task_json,created_at) VALUES(?,?,?,?,?,?,?,?)',(str(uuid4()),key,clip(re.sub(r'\[[SW]\d+\]','',item['text']),1000),item['certainty'],json.dumps(item['event_ids']),json.dumps(refs),json.dumps(item.get('progress',{}),ensure_ascii=False),now()))
             covered=max([e['id'] for e in events],default=0)
             conn.execute('UPDATE research_memory_state SET summary_version=summary_version+1,covered_event=max(covered_event,?),mode=?,updated_at=? WHERE scope_key=?',(covered,mode,now(),key))
         try:self.export(key)
@@ -392,7 +428,7 @@ class ResearchMemory:
                     for item in candidates:
                         ids=item.get('event_ids');body=item.get('text')
                         if not isinstance(body,str) or not body.strip() or not isinstance(ids,list) or not ids or any(type(i)is not int or i not in allowed for i in ids):raise ValueError()
-                        proposed.append({'text':re.sub(r'\[S\d+\]','',body),'certainty':'candidate','event_ids':list(dict.fromkeys(ids)),'progress':{'item':clip(body,200),'category':'待验证想法','status':'模型整理，待核对','next_step':'核对依据后确定下一步','updated_at':now()}})
+                        proposed.append({'text':re.sub(r'\[[SW]\d+\]','',body),'certainty':'candidate','event_ids':list(dict.fromkeys(ids)),'progress':{'item':clip(body,200),'category':'待验证想法','status':'模型整理，待核对','next_step':'核对依据后确定下一步','updated_at':now()}})
                     mode='model'
                 if self.closed.is_set():return
                 live=self.rows('SELECT version FROM model_profiles WHERE id=?',(profile_id,))
@@ -461,6 +497,10 @@ class ResearchMemory:
 
 def router(memory):
     routes=APIRouter(prefix='/v1/research-memory')
+    @routes.get('/semantic')
+    def semantic():return memory.recall.settings()
+    @routes.put('/semantic')
+    def save_semantic(value:SemanticChoice):return memory.recall.save(value)
     @routes.get('/preferences')
     def prefs():return memory.prefs()
     @routes.put('/preferences')

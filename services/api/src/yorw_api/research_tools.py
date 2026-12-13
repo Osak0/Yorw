@@ -55,13 +55,18 @@ TOOL_DEFINITIONS=[
 
 
 class ResearchTools:
-    def __init__(self,library,scope,*,session_id=None,task_id=None):
+    def __init__(self,library,scope,*,session_id=None,task_id=None,selected=()):
         self.library, self.scope = library, scope
         self.session_id, self.task_id = session_id, task_id
+        self.selected = tuple(selected)
         self.issued, self.sources = {}, []
         self.initial = self.snapshot()
+        self.retrieval_check = self.check
+        self.embedding_key = ''
+        self.memory_embedding = None
+        self.retrieval_settings = self.settings()
         self.catalog = CatalogReader(library, self.initial, scope, session_id=session_id, task_id=task_id)
-        self.registry = self._registry()
+        self.registry = ToolRegistry() if self.selected else self._registry()
 
     def _registry(self):
         registry=ToolRegistry()
@@ -85,6 +90,30 @@ class ResearchTools:
 
     def _snapshot(self):
         from .notebooks import visible_topics,selected_topics,notebook_heads
+        if self.selected:
+            allowed = None
+            if self.scope['mode']=='topic':
+                try: allowed=set(selected_topics(self.library.db,self.scope.get('topic_id')))
+                except HTTPException: raise ProbeError('SCOPE_CHANGED') from None
+            docs = []
+            for identity in self.selected:
+                if allowed is not None and not any(
+                    r['topic_id'] in allowed for r in self.rows(
+                        'SELECT topic_id FROM document_topics WHERE document_id=?', (identity,))):
+                    raise ProbeError('OUT_OF_SCOPE')
+                rows = self.rows("""SELECT id,title,original_name,version,extraction_version,
+                    parse_version,parse_status,extraction_status,
+                    EXISTS (SELECT 1 FROM document_blocks b WHERE b.document_id=d.id
+                    AND b.extraction_version=d.extraction_version AND length(trim(b.text))>0) AS readable
+                    FROM documents d WHERE id=? AND deleted_at IS NULL""", (identity,))
+                if not rows:
+                    raise ProbeError('OUT_OF_SCOPE')
+                doc = rows[0]
+                if not doc.pop('readable') or any(doc[k] not in ('ready','partial')
+                                                  for k in ('parse_status','extraction_status')):
+                    raise ProbeError('DOCUMENT_UNAVAILABLE')
+                docs.append(doc)
+            return {'documents':docs, 'topics':[], 'notes':[], 'notebooks':[]}
         topics=self.rows('SELECT id,parent_id,title,current_revision_id,version FROM topics WHERE deleted_at IS NULL AND notebook_only=0 ORDER BY id')
         allowed={t['id'] for t in topics}
         if self.scope['mode']=='topic':
@@ -100,8 +129,15 @@ class ResearchTools:
         notes=[n for n in self.rows('SELECT id,document_id,version FROM notes ORDER BY id') if n['document_id'] in ids]
         return {'topics':[t for t in topics if t['id'] in allowed],'documents':docs,'notes':notes,'notebooks':notebooks}
 
+    def settings(self):
+        from .retrieval import permission
+        configs = self.rows("SELECT base_url,model,version FROM provider_configs WHERE kind='embedding'")
+        return permission(self.library), configs[0] if configs else None
+
     def check(self):
-        if self.snapshot()!=self.initial:raise ProbeError('CONTEXT_CHANGED')
+        try: current = self.snapshot()
+        except ProbeError: raise ProbeError('CONTEXT_CHANGED') from None
+        if current!=self.initial:raise ProbeError('CONTEXT_CHANGED')
 
     def resolve(self,kind,identity):
         snapshot=self.initial
@@ -275,39 +311,38 @@ class ResearchTools:
             self.sources.append(source)
             return source
         query=value['query'].strip()
-        terms=list(dict.fromkeys(re.findall(r'[a-zA-Z0-9_]+|[一-鿿]{1,8}',query.lower())))[:12]
-        if not terms:return {'items':[]}
-        # SQL filters and result caps prevent loading every full document into memory.
-        clauses=' OR '.join("lower({}) LIKE ? ESCAPE '\\'".format('TEXT_COLUMN') for _ in terms)
-        args=tuple('%'+t.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%' for t in terms)
-        candidates=[]
-        for kind,sql,column in [
-            ('document','SELECT b.id,b.document_id,substr(b.text,1,200) AS excerpt FROM document_blocks b JOIN documents d ON d.id=b.document_id AND d.extraction_version=b.extraction_version WHERE d.deleted_at IS NULL AND ({}) AND SCOPE_FILTER ORDER BY b.document_id,b.ordinal LIMIT 200','b.text'),
-            ('note','SELECT id,document_id,substr(body_md,1,200) AS excerpt FROM notes WHERE ({}) AND SCOPE_FILTER ORDER BY updated_at DESC LIMIT 100','body_md'),
-            ('topic','SELECT t.id,substr(r.body_md,1,200) AS excerpt FROM topics t JOIN revisions r ON r.id=t.current_revision_id WHERE t.deleted_at IS NULL AND ({}) AND SCOPE_FILTER ORDER BY t.id LIMIT 100','r.body_md')]:
-            allowed=([d['id'] for d in self.initial['documents']] if kind!='topic' else [t['id'] for t in self.initial['notebooks']])
-            if not allowed:continue
-            identity_column='b.document_id' if kind=='document' else 'document_id' if kind=='note' else 't.id'
-            scoped=identity_column+' IN ('+','.join('?' for _ in allowed)+')'
-            for row in self.rows(sql.format(clauses.replace('TEXT_COLUMN',column)).replace('SCOPE_FILTER',scoped),args+tuple(allowed)):
-                try:source=self.resolve(kind,row['id'])
-                except ProbeError:continue
-                lowered=source['text'].lower();positions=[lowered.find(t) for t in terms if t in lowered]
-                if not positions:continue
-                start=max(0,min(positions)-150);text=source['text'][start:start+1800]
-                handle=digest((kind,row['id'],source['version'],start))[:32]
-                record={'kind':kind,'object_id':row['id'],'version':source['version'],'start':start,'hash':digest(text)}
-                candidates.append((len(positions),handle,source,record,text))
-        candidates.sort(key=lambda x:(-x[0],x[1]))
-        result=[]
-        for _,handle,source,record,text in candidates[:8]:
-            self.issued[handle]=record
-            identity=source['document_id'] if source['kind'] in ('document','note') else source['object_id']
-            result.append({'handle':handle,'kind':source['kind'],'id':identity,
-                           'title':source['title'],'version':source['version'],
-                           'document_id':source.get('document_id'),'snippet':text[:350],
-                           'navigation':self.navigation_for(source['kind'],source['object_id'],source['title'],source.get('document_id'))})
-        return {'items':result,'mode':'keyword'}
+        from .retrieval import EvidenceRetriever, RetrievalRequest, RetrievalContext, authorized
+        prefs, config = self.retrieval_settings
+
+        def check(_):
+            self.retrieval_check()
+            if self.settings() != self.retrieval_settings:
+                raise ProbeError('CONFIG_CHANGED')
+
+        scope = {'mode': 'topic', 'document_ids': [d['id'] for d in self.initial['documents']],
+                 'note_ids': [n['id'] for n in self.initial['notes']],
+                 'wiki_topic_ids': [t['id'] for t in self.initial['notebooks']]}
+        request = RetrievalRequest(query, scope, top_k=8, metadata=bool(prefs['metadata_enabled']),
+                                   mode='hybrid' if authorized(prefs) else 'keyword')
+        found = EvidenceRetriever(self.library).retrieve(request, RetrievalContext(config, self.embedding_key, check=check))
+        result = []
+        for hit in found['items']:
+            kind = 'topic' if hit['kind'] == 'wiki' else hit['kind']
+            sid = hit['source']['evidence'][0]['block_id'] if kind == 'document' else hit['object_id']
+            source = self.resolve(kind, sid)
+            start = hit['source']['start_offset']
+            text = source['text'][start:start+1800]
+            if source['version'] != hit['source']['source_version'] or not text.startswith(hit['text']):
+                raise ProbeError('CONTEXT_CHANGED')
+            handle = digest((kind, sid, source['version'], start))[:32]
+            self.issued[handle] = {'kind':kind, 'object_id':sid, 'version':source['version'], 'start':start, 'hash':digest(text)}
+            identity = source.get('document_id') or sid
+            result.append({'handle':handle, 'kind':kind, 'id':identity, 'segment_id':hit['id'],
+                           'title':source['title'], 'version':source['version'], 'methods':hit['methods'],
+                           'document_id':source.get('document_id'), 'snippet':hit['snippet'],
+                           'navigation':self.navigation_for(kind,sid,source['title'],source.get('document_id'))})
+        check('SEARCHING')
+        return {'items':result, 'mode':found['mode'], 'reason':found['reason']}
 
     def navigation_for(self,kind,identity,title,document_id=None):
         from .research_catalog import navigation

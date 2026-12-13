@@ -564,7 +564,7 @@ export async function runWorkspaceTabsFaultSmoke(window: BrowserWindow, backend:
 }
 
 /** Uses owned loopback models to verify a tool-tab citation opens the correct reading tab and page. */
-export async function runWorkspaceCitationSmoke(window: BrowserWindow, providers: Providers): Promise<unknown> {
+export async function runWorkspaceCitationSmoke(window: BrowserWindow, providers: Providers, backend: Backend): Promise<unknown> {
   const calls: Array<{ path: string; body: unknown }> = []
   const server = createServer((req, res) => {
     let raw = ''
@@ -591,6 +591,7 @@ export async function runWorkspaceCitationSmoke(window: BrowserWindow, providers
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+    await backend.request('/v1/ai/preferences','PUT',{...await backend.request('/v1/ai/preferences'),semantic_enabled:true})
     for (const kind of ['chat', 'embedding'] as const) {
       const old = (await providers.list()).find(config => config.kind === kind)
       await providers.save({ kind, version: old?.version ?? 0, base_url: url, model: 'local-tabs-fixture', key: `${kind}-tabs-key` })
@@ -781,7 +782,7 @@ export async function runWorkspaceLayoutSmoke(window: BrowserWindow, reportDir: 
 }
 
 /** Streams a long answer through the real chat layout and verifies scroll, stop, retry and note actions. */
-export async function runWorkspaceChatSmoke(window: BrowserWindow, providers: Providers): Promise<unknown> {
+export async function runWorkspaceChatSmoke(window: BrowserWindow, providers: Providers, backend: Backend): Promise<unknown> {
   const calls: Array<{ path: string; body: unknown }> = []
   const server = createServer((req, res) => {
     let raw = ''
@@ -823,6 +824,7 @@ export async function runWorkspaceChatSmoke(window: BrowserWindow, providers: Pr
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+    await backend.request('/v1/ai/preferences','PUT',{...await backend.request('/v1/ai/preferences'),semantic_enabled:true})
     for (const kind of ['chat', 'embedding'] as const) {
       const old = (await providers.list()).find(config => config.kind === kind)
       await providers.save({ kind, version: old?.version ?? 0, base_url: url, model: 'local-tabs-chat', key: `${kind}-tabs-chat-key` })
