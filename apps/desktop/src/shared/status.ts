@@ -1,3 +1,4 @@
+import type {PaneWidths} from './panes'
 export interface MaterialChoice {kind:'assistant'|'settings'|'document'|'note'|'message';id:string;version:string;label:string}
 export interface MaterialInput {kind:'assistant'|'settings'|'document'|'note'|'message';id:string;version:string;segment_ids:string[]}
 export interface SourceRef {source_id:string;title?:string;kind:'document'|'note'|'message'|'wiki';source_object_id:string;source_version:string;excerpt:string;available?:boolean;evidence:{document_id:string;document_title:string;chunk_id?:string|null;physical_page:number|null;block_id?:string|null;block_type?:string|null;section_path?:string[];quote:string;extraction_version:number}[]}
@@ -57,7 +58,7 @@ export interface NotesBridge { list(documentId: string): Promise<Result<{items: 
 export type WorkspaceLayoutModule = 'Storage' | 'Garden' | 'House'
 export type WorkspaceLayoutSidebarMode = 'notes' | 'search' | 'chat'
 export interface WorkspaceLayoutTab {kind:'assistant'|'settings'|'document'|'topic'|'topic-note'|'topic-create'|'topic-manage'|'notebooks'|'note-scope'|'linked-topics'|'proposal'|'notes'|'search'|'chat'|'resource'|'metadata'|'enrichment'|'ai'|'history'|'materials';id:string;title?:string}
-export interface WorkspaceLayout {version:1;module:WorkspaceLayoutModule;tabs:WorkspaceLayoutTab[];activeKey:string|null;storageKey:string|null;gardenKey:string|null;sidebar?:{mode:WorkspaceLayoutSidebarMode;width:number};directoryCollapsed?:boolean;storageDirectoryCollapsed?:boolean;gardenView?:'tree'|'paths';gardenExpanded?:string[]}
+export interface WorkspaceLayout {version:1;module:WorkspaceLayoutModule;tabs:WorkspaceLayoutTab[];activeKey:string|null;storageKey:string|null;gardenKey:string|null;sidebar?:{mode:WorkspaceLayoutSidebarMode;width:number};panes?:PaneWidths;directoryCollapsed?:boolean;storageDirectoryCollapsed?:boolean;gardenView?:'tree'|'paths';gardenExpanded?:string[]}
 export interface LayoutBridge {load():Promise<Result<{layout:WorkspaceLayout|null;invalid?:boolean}>>;save(layout:WorkspaceLayout):Promise<Result<{saved:boolean}>>}
 export interface DocumentSummary { id:string; original_name:string; title:string|null; authors:string[]; year:number|null; tags:string[]; document_available:boolean }
 export interface ResourceTopic { topic:Topic; path:string[] }
@@ -134,9 +135,10 @@ export interface ResearchSource{citation:string;kind:'document'|'note'|'topic';o
 export interface ResearchToolCall{elapsed_ms?:number;permission?:string;citations?:string[];pagination?:Record<string,unknown>;truncated?:boolean;replayed?:boolean;transport?:'native'|'mcp';call_id:string;name:string;status:string;input?:Record<string,unknown>;summary?:Record<string,unknown>|null;error?:{code:string;field?:string;expected?:string;message?:string}|null;correctable?:boolean|null;refs?:{kind:string;id:string;version?:number|string|null}[]}
 export interface ResearchReference{kind:'folder'|'document'|'topic'|'topic_note'|'reading_note';id:string;title:string;path?:string;document_id?:string}
 export interface Attachment {id:string;original_name:string}
+export interface MetadataSettings {enabled:boolean;version:number;provider:'Crossref'}
 export interface WebSettings {enabled:boolean;version:number;provider:'Exa';has_key:boolean;key_error?:boolean}
-export interface WebPending {id:string;task_id:string;provider:'Exa';tool:'web_search'|'web_fetch';args:{query?:string;url?:string}}
-export interface WebSource {citation:string;title:string;url:string;domain:string;accessed_at:string;text:string}
+export interface WebPending {id:string;task_id:string;provider:'Exa'|'Crossref';tool:'web_search'|'web_fetch'|'lookup_doi'|'search_papers';args:{query?:string;url?:string;doi?:string;year_from?:number;year_to?:number;limit?:number}}
+export interface WebSource {kind?:'metadata';provider?:'Crossref';doi?:string;authors?:string[]|null;authors_truncated?:boolean;venue?:string|null;year?:number|null;work_type?:string|null;citation:string;title:string|null;url:string;domain:string;accessed_at:string;text:string}
 export interface MemoryRecallItem{id:string;scope:string;kind:'entry'|'event';text:string;certainty:string;event_ids:number[];sources?:ResearchSource[]}
 export interface MemorySemantic{enabled:boolean;version:number;provider_version:number;configured:boolean;needs_approval:boolean;provider_host:string|null}
 export interface ResearchTask{memory_recall?:MemoryRecallItem[];web_pending?:WebPending[];web_sources?:WebSource[];selected_documents?:Attachment[];selected_document_ids?:string[];references?:ResearchReference[];related_proposal_ids?:string[];id:string;ordinal:number;session_id:string;question:string;body_md:string;status:string;error_code:string|null;sources:ResearchSource[];profile:{model:string;name:string};scope:ResearchScope;usage:{turns?:number;tool_calls?:number;corrections?:number;first_effective_ms?:number|null};tool_calls?:ResearchToolCall[]}
@@ -145,10 +147,12 @@ export interface ResearchAsk{selected_document_ids?:string[];session_id?:string|
 export type WorkspaceAction='status'|'enable'|'disable'|'check'|'revoke'
 export interface WorkspaceService {server:'workspace';enabled:boolean;active:boolean;verified?:boolean;credentials:'per_task';tools:string[]}
 export interface ResearchBridge{
+ metadataSettings():Promise<Result<MetadataSettings>>
+ saveMetadataSettings(input:{enabled:boolean;version:number}):Promise<Result<MetadataSettings>>
  webSettings():Promise<Result<WebSettings>>
  saveWeb(input:{enabled:boolean;version:number;key?:string;clear_key?:boolean}):Promise<Result<WebSettings>>
  checkWeb():Promise<Result<{ok:boolean;code?:string}>>
- decideWeb(input:{task_id:string;id:string;approved:boolean}):Promise<Result<{ok:true}>>
+ decideWeb(input:{task_id:string;id:string;approved:boolean;provider?:'Exa'|'Crossref'}):Promise<Result<{ok:true}>>
  openWeb(input:{task_id:string;citation:string}):Promise<Result<{opened:boolean}>>
  workspaceMcp(action:WorkspaceAction):Promise<Result<WorkspaceService>>;list():Promise<Result<{items:ResearchSession[]}>>;get(input:{id:string;before?:number}):Promise<Result<ResearchView>>;ask(input:ResearchAsk):Promise<Result<{session_id:string;task_id:string}>>;edit(input:{id:string;version:number;scope?:ResearchScope;archived?:boolean;title?:string;partition?:string}):Promise<Result<ResearchSession>>;remove(input:{id:string;version:number}):Promise<Result<{removed:boolean}>>;cancel(id:string):Promise<Result<{stopped:boolean}>>;events(input:{id:string;after:number}):Promise<Result<{items:{sequence:number;task_id:string|null;kind:string;data:Record<string,unknown>;created_at:string}[]}>>}
 

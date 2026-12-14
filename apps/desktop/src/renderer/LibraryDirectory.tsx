@@ -1,5 +1,6 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
+import {ChevronDown, ChevronLeft, ChevronRight, Ellipsis, FileText, Folder, FolderPlus, Upload} from 'lucide-react'
 import type {DocumentRecord} from '../shared/status'
 import './library-directory.css'
 export interface Folder {id:string;parent_id:string|null;name:string;version:number}
@@ -80,15 +81,19 @@ export function LibraryDirectory({documents,folders,selected,busy:importing,onSe
     const next=new Set([...seen,parentId])
     return <>
       {folders.filter(f=>(f.parent_id||'root')===parentId).map(f=><React.Fragment key={f.id}>
-        <button className="directory-entry directory-folder" aria-expanded={expanded.includes(f.id)} aria-label={`${expanded.includes(f.id)?'收起':'展开'} ${f.name}`} title={f.name} onClick={()=>setExpanded(ids=>ids.includes(f.id)?ids.filter(id=>id!==f.id):[...ids,f.id])} onDoubleClick={()=>onSelect(f.id)} onContextMenu={e=>show(e,{folder:f})} onKeyDown={e=>{keyMenu(e,{folder:f});if(e.key==='Enter'){e.preventDefault();onSelect(f.id)}if(e.key==='ArrowRight'){e.preventDefault();setExpanded(ids=>ids.includes(f.id)?ids:[...ids,f.id])}if(e.key==='ArrowLeft'){e.preventDefault();setExpanded(ids=>ids.filter(id=>id!==f.id))}}}><span aria-hidden="true">{expanded.includes(f.id)?'收起':'展开'}</span><span>{f.name}</span></button>
+        <button className="directory-entry directory-folder" aria-expanded={expanded.includes(f.id)} aria-label={`${expanded.includes(f.id)?'收起':'展开'} ${f.name}`} title={f.name} onClick={()=>setExpanded(ids=>ids.includes(f.id)?ids.filter(id=>id!==f.id):[...ids,f.id])} onDoubleClick={()=>onSelect(f.id)} onContextMenu={e=>show(e,{folder:f})} onKeyDown={e=>{keyMenu(e,{folder:f});if(e.key==='Enter'){e.preventDefault();onSelect(f.id)}if(e.key==='ArrowRight'){e.preventDefault();setExpanded(ids=>ids.includes(f.id)?ids:[...ids,f.id])}if(e.key==='ArrowLeft'){e.preventDefault();setExpanded(ids=>ids.filter(id=>id!==f.id))}}}><span className="directory-chevron" aria-hidden="true">{expanded.includes(f.id)?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</span><Folder className="directory-kind-icon" size={15} aria-hidden="true"/><span>{f.name}</span></button>
         {expanded.includes(f.id)&&<div className="directory-subtree" role="group" aria-label={f.name}>{entries(f.id,next)}</div>}
       </React.Fragment>)}
-      {directDocuments(documents,parentId).map(d=><button className="directory-entry directory-file" key={d.id} title={d.original_name} onClick={()=>onOpen(d)} onContextMenu={e=>show(e,{document:d})} onKeyDown={e=>keyMenu(e,{document:d})}>{d.original_name}</button>)}
+      {directDocuments(documents,parentId).map(d=><button className="directory-entry directory-file" key={d.id} title={d.original_name} onClick={()=>onOpen(d)} onContextMenu={e=>show(e,{document:d})} onKeyDown={e=>keyMenu(e,{document:d})}><FileText className="directory-kind-icon" size={14} aria-hidden="true"/><span>{d.original_name}</span></button>)}
     </>
   }
   return <div className="directory-browser" onContextMenu={e=>show(e)}>
-    <div className="directory-toolbar"><button disabled={importing} onClick={onImport}>导入文献</button><button onClick={()=>begin({kind:'create'})}>新建文件夹</button></div>
-    <div className="directory-location"><button aria-label="返回上一级" disabled={!current} onClick={()=>onSelect(current?.parent_id||'root')}>↑</button><span title={['文献',...path.map(f=>f.name)].join(' / ')}>{path.length?path.map(f=>f.name).join(' / '):'根目录'}</span></div>
+    <div className="directory-toolbar">
+      <button disabled={importing} onClick={onImport}><Upload size={15} aria-hidden="true"/>导入文献</button>
+      <button onClick={()=>begin({kind:'create'})}><FolderPlus size={15} aria-hidden="true"/>新建文件夹</button>
+      <button className="directory-more" aria-label="更多目录操作" title="更多目录操作" onClick={e=>show(e)}><Ellipsis size={16} aria-hidden="true"/></button>
+    </div>
+    <div className="directory-location"><button aria-label="返回上一级" disabled={!current} onClick={()=>onSelect(current?.parent_id||'root')}><ChevronLeft size={15} aria-hidden="true"/></button><span title={['文献',...path.map(f=>f.name)].join(' / ')}>{path.length?path.map(f=>f.name).join(' / '):'根目录'}</span></div>
     <div className="directory-entries" aria-label="当前目录内容">
       {entries(selected)}
       {!children.length&&!currentDocuments.length&&<p className="directory-empty">此文件夹为空</p>}

@@ -7,7 +7,7 @@ export async function runUiSmoke(window:BrowserWindow,folder:string){
   const wait=async fn=>{const end=Date.now()+15000;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,60))}throw new Error('UI_TIMEOUT')}
   const visible=n=>n.getClientRects().length>0
   const click=text=>{const n=[...document.querySelectorAll('button')].find(n=>visible(n)&&n.textContent.trim()===text);if(!n)throw new Error('BUTTON_'+text);n.click()}
-  click('House');await wait(()=>[...document.querySelectorAll('.house-entries button')].filter(visible).length===5)
+  click('House');await wait(()=>[...document.querySelectorAll('.house-entries button')].filter(visible).length===10)
   if(document.querySelector('.workspace-tabbar'))throw new Error('EMPTY_TABBAR')
   const card=()=>[...document.querySelectorAll('.house-entries button')].find(n=>visible(n)&&n.textContent.startsWith('聊天模型'))
   card().click();await wait(()=>document.querySelector('.house-settings-page input[type=password]'))

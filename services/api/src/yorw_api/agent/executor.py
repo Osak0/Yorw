@@ -51,7 +51,8 @@ class Executor:
                 'elapsed_ms':elapsed if elapsed is not None else (time.perf_counter_ns()-started)/1_000_000,
                 'pagination':{k:data[k] for k in ('page','page_size','next','next_page','has_more') if k in data},
                 'truncated':bool(data.get('truncated') or data.get('items_truncated')),
-                'citations':[citation] if (citation:=data.get('citation') or (data.get('source') or {}).get('citation')) else [],
+                'citations':([row['citation'] for row in data.get('items',[]) if 'citation' in row]
+                             if call.name in ('lookup_doi','search_papers') else [citation] if (citation:=data.get('citation') or (data.get('source') or {}).get('citation')) else []),
                 'replayed':bool(data.get('repeat'))
             }
             self.recorder.record_tool(tools.session_id,tools.task_id,call,status,result,fault,

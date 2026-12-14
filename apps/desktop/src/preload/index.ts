@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('yorw', Object.freeze({
     view:(key:string)=>ipcRenderer.invoke('memory:view',key),edit:(input:unknown)=>ipcRenderer.invoke('memory:edit',input),preferences:(input:unknown)=>ipcRenderer.invoke('memory:preferences',input),export:(key:string)=>ipcRenderer.invoke('memory:export',key)}),
   collaboration:Object.freeze({list:(input:unknown)=>ipcRenderer.invoke('collaboration:list',input),get:(id:string)=>ipcRenderer.invoke('collaboration:get',id),preview:(input:unknown)=>ipcRenderer.invoke('collaboration:preview',input),decide:(input:unknown)=>ipcRenderer.invoke('collaboration:decide',input),candidates:(input:unknown)=>ipcRenderer.invoke('collaboration:candidates',input),topics:(id:string)=>ipcRenderer.invoke('collaboration:topics',id)}),
   research:Object.freeze({
+    metadataSettings:()=>ipcRenderer.invoke('research:metadata-settings'),
+    saveMetadataSettings:(input:unknown)=>ipcRenderer.invoke('research:metadata-save',input),
     webSettings:()=>ipcRenderer.invoke('research:web-settings'),
     saveWeb:(input:unknown)=>ipcRenderer.invoke('research:web-save',input),
     checkWeb:()=>ipcRenderer.invoke('research:web-check'),

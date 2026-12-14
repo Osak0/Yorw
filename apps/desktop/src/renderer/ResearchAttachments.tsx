@@ -1,3 +1,4 @@
+import {Plus} from 'lucide-react'
 import React,{useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {Attachment,DocumentRecord,CollaborationProposal} from '../shared/status'
@@ -32,7 +33,7 @@ export function ResearchAttachments({value,onChange,disabled}:{value:Attachment[
  const matches=documents.filter(d=>[d.original_name,d.title,d.path].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  return <>
   {!!value.length&&<div className="attach-chips">{value.map(d=><button type="button" key={d.id} disabled={disabled} title={d.original_name} aria-label={'移除 '+d.original_name} onClick={()=>onChange(value.filter(item=>item.id!==d.id))}>{d.original_name} ×</button>)}</div>}
-  <button type="button" className="attach-open" disabled={disabled} onClick={()=>void open()}>＋ 选择文献</button>
+  <button type="button" className="attach-open" aria-label="选择文献" title="选择文献" disabled={disabled} onClick={()=>void open()}><Plus size={18}/></button>
   {typeof document!=='undefined'&&createPortal(<dialog ref={dialog} className="attach-dialog" aria-label="选择 Storage 文献">
     <header><strong>选择 Storage 文献</strong><span>已选 {draft.length} / {MAX_DOCUMENTS}</span></header>
     <input aria-label="搜索文献" placeholder="搜索文件名、标题或目录" value={query} onChange={event=>setQuery(event.target.value)}/>

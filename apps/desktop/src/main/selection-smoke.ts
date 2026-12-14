@@ -41,9 +41,26 @@ export async function runSelectionSmoke(window:BrowserWindow, backend:Backend, f
     find('.attach-done').click();await pause()
     if(document.querySelectorAll('.research-entry .attach-chips button').length!==3)throw Error('COUNT')
    }
+   const openDraft=()=>find('.research-entry [aria-label="在研究助理中继续编辑"]').click()
+   const editor=()=>find('.research-host textarea[aria-label="研究问题"]')
+   openDraft()
+   await wait(()=>editor()&&document.querySelectorAll('.research-host .attach-chips button').length===3,'ATTACHMENTS_ONLY')
+   if(editor().value||(await window.yorw.research.list()).value.items.length)throw Error('EMPTY_HANDOFF')
+   ;[...document.querySelectorAll('nav button')].find(b=>b.textContent==='Garden').click()
+   await wait(()=>find('#research-home-input')?.getClientRects().length,'HOME_AGAIN')
    const input=find('#research-home-input')
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'根据这几篇文件创建相关专题')
-   input.dispatchEvent(new Event('input',{bubbles:true}));await pause();input.closest('form').requestSubmit()
+   input.dispatchEvent(new Event('input',{bubbles:true}));await pause()
+   openDraft()
+   await wait(()=>editor()?.getClientRects().length&&editor().value===input.value,'HANDOFF')
+   for(const mode of ['dark','light']){
+    find('.theme-picker summary').click()
+    find('.theme-picker [data-mode="'+mode+'"]').click()
+    await pause()
+    if(!editor().value||document.querySelectorAll('.research-host .attach-chips button').length!==3)throw Error('HANDOFF_DRAFT')
+    if((await window.yorw.research.list()).value.items.length)throw Error('AUTO_SEND')
+   }
+   editor().closest('form').requestSubmit()
    let task
    await wait(async()=>{const sid=(await window.yorw.research.list()).value.items[0]?.id
     if(!sid)return false
@@ -51,7 +68,7 @@ export async function runSelectionSmoke(window:BrowserWindow, backend:Backend, f
     return task&&task.status!=='running'},'TASK')
    await pause()
    if(task.related_proposal_ids.length)await wait(()=>find('.proposal-summary-open')&&find('.research-sources button'),'CARD')
-   return {model:task.profile.model,status:task.status,error:task.error_code,usage:task.usage,tools:task.tool_calls.map(({name,status,transport})=>({name,status,transport})),sources:task.sources.length,plans:task.related_proposal_ids.length}
+   return {attachmentsOnly:true,draftAfterThemeChange:true,noAutomaticSend:true,model:task.profile.model,status:task.status,error:task.error_code,usage:task.usage,tools:task.tool_calls.map(({name,status,transport})=>({name,status,transport})),sources:task.sources.length,plans:task.related_proposal_ids.length}
  })().catch(e=>({failed:/^[A-Z_]+$/.test(e.message)?e.message:'WINDOW'}))`)
  await writeFile(join(folder,'selection.json'),JSON.stringify(proof,null,2))
  await writeFile(join(folder,'selection.png'),(await window.webContents.capturePage()).toPNG())
@@ -68,6 +85,25 @@ export async function runSelectionSmoke(window:BrowserWindow, backend:Backend, f
   await new Promise(resolve=>setTimeout(resolve,300))
   await writeFile(join(folder,name+'.png'),(await window.webContents.capturePage()).toPNG())
   if(!result)throw Error('STEP_'+name)
+ }
+ if(process.argv.includes('--garden-ui-smoke')){
+  await step('garden-dark',`
+    find('.theme-picker summary').click()
+    find('.theme-picker [data-mode=dark]').click()
+    const search=find('[aria-label="搜索会话"]')
+    const set=value=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,value);search.dispatchEvent(new Event('input',{bubbles:true}))}
+    set('no-such-session-7c')
+    await wait(()=>!find('.research-session-open'))
+    set('')
+    await wait(()=>find('.research-session-open'))
+    const pane=find('[aria-label="调整历史会话宽度"]')
+    const old=Number(pane.getAttribute('aria-valuenow'))
+    pane.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))
+    await wait(()=>Number(pane.getAttribute('aria-valuenow'))>old)
+    find('.research-activity').open=true
+    find('.research-sources').open=true
+    find('.research-messages').scrollTop=0
+  `)
  }
  await step('detail',`
    if((await window.yorw.garden.list()).value.items.length)throw Error()

@@ -1,6 +1,6 @@
 # 当前架构与数据约定
 
-本文描述当前架构，涵盖 v1.0.0 的选文、MCP 阅读与研究助理执行模块。应用／后端仍为 0.4.0，schema 32。当前分支、验证与发布状态见 [PLAN](../PLAN.md)，命令见 [开发指南](development.md)，原始范围及合同演进见 [历史计划](history/v0.4.0-assistant-plan.md) 与 [开发历史](history/v0.4.0.md)。
+本文描述当前架构，涵盖 v1.0.0 的选文、MCP 阅读与研究助理执行模块。应用／后端仍为 0.4.0，schema 36。当前分支、验证与发布状态见 [PLAN](../PLAN.md)，命令见 [开发指南](development.md)，原始范围及合同演进见 [历史计划](history/v0.4.0-assistant-plan.md) 与 [开发历史](history/v0.4.0.md)。
 
 ## 模块与通信
 
@@ -26,7 +26,7 @@ main 启动 Python 时通过 stdin 传入工作区与会话令牌；后端监听
 
 `workspace-tabs.ts` 定义工作标签：`document`、`topic`、`topic-create`、`topic-manage`、Storage 工具（`notes`/`search`/`chat`/`metadata`/`enrichment`，`resource` 仅作旧布局兼容）和 Garden 工具（`ai`/`history`/`materials`）。标签键为“类型:实体 ID”，文献与专题工具共用所属实体 ID；`topic-create` 使用固定 ID `new`（全局唯一），`topic-manage` 按专题 ID 去重。`moduleForTab` 决定归属 Storage 或 Garden。App 持有标签数组、激活键、当前模块和各模块最后活动键；模块导航清空当前激活键进入首页，标签栏激活标签时同步模块。布局恢复按当前文献/专题列表校验实体，跳过不存在的页面并提示；`topic-create` 恢复为空白新建页，已存在的 `topic-manage` 读取已保存目录值；损坏布局回到 Storage 首页。
 
-侧栏与标签是同一份状态的两种宿主。Storage 的阅读标签渲染 PDF 与侧栏；工具标签渲染独立的 `DocumentTool`，元数据编辑由独立 `MetadataTool` 标签承载；AI 整理由 `enrichment` 标签承载。任一时刻只挂载一个宿主，工具输入/结果/编辑草稿按文献保存在 `session-state.ts`（页码、缩放、侧栏模式/宽度、检索与问答输入）、既有 `Notebook`/`GardenBook`，元数据草稿在当前会话按文献保留。从侧栏“展开为标签”关闭侧栏宿主并激活工具标签；工具“返回阅读侧栏”移除工具标签、激活文献阅读标签并打开对应侧栏。工具标签中的来源跳转通过一次性 pending jump 激活目标文献的阅读标签，PDF 加载完成后定位物理页，不覆盖其他文献。
+侧栏与标签是同一份状态的两种宿主。Storage 的阅读标签渲染 PDF 与侧栏；工具标签渲染独立的 `DocumentTool`，元数据编辑由独立 `MetadataTool` 标签承载；AI 整理由 `enrichment` 标签承载。任一时刻只挂载一个宿主，工具输入/结果/编辑草稿按文献保存在 `session-state.ts`（页码、缩放、侧栏模式/宽度、检索与问答输入）、既有 `Notebook`/`GardenBook`，元数据草稿在当前会话按文献保留。从侧栏“展开为标签”关闭侧栏宿主并激活工具标签；工具“返回阅读侧栏”移除工具标签、激活文献阅读标签并打开对应侧栏。工具标签中的来源跳转通过一次性 pending jump 激活目标文献的阅读标签，PDF 加载完成后定位物理页，不覆盖其他文献。Storage 目录与阅读侧栏共用 `SplitPane`/`usePaneWidth`：可拖动、键盘调整、双击恢复默认并折叠后恢复上次宽度；阅读容器不足 772px 时改为可关闭覆盖侧栏，主阅读区至少保留 480px 才并排。
 
 Storage 首页始终是文献列表：左侧目录显示文件名，单击文件夹展开后代，双击进入；未归类文献位于根目录。左侧保留唯一导入，中右侧是当前目录直属文献搜索和列表。搜索只在本地按标题、文件名、作者、年份、标签和总结过滤，不调用模型或后端。旧 resource 页面不再作为入口，恢复时映射为 metadata 并去重，activeKey/storageKey 同步映射；独立 enrichment 标签承载七类元数据建议；`MetadataTool` 承载正式字段编辑，复用 metadata 模式管理专题、双向文献关系和同标签推荐。标签只是查找线索，不自动建立关系；相关文献由用户手动关联，不等同学术引用，也不扩大 AI 材料范围。打开元数据标签、查看历史或删除历史都不调用模型；首次进入无结果且无任务的 AI 标签会启动一次生成，失败后显式重试；界面中的“重新检索”才会创建新的检索任务。
 
@@ -34,7 +34,7 @@ Garden 首页不渲染侧栏，顶部提供新建专题、层级/路径视图切
 
 AI 优化的材料范围默认是当前专题及子专题，显式切换到全工作区才扩大范围。专题范围汇集直接/后代专题关联的文献、这些文献的笔记和后代专题的已保存 Wiki；当前专题的已保存正文只作为编辑背景，不作为独立证据召回。范围为空时在创建任务前返回 `NO_SCOPED_MATERIALS`，不静默回退全库。范围 ID、note/wiki 集合与指纹保存在建议的请求快照中；生成期间的关联/目录变化保留已有草稿，但列表标记 `scope_changed`，采纳时返回 `SCOPE_CHANGED`，要求重新生成或核对。草稿截断恢复、来源检查、修订校验和人工采纳语义没有改变。
 
-主进程 `Layout` 将界面状态写入 `userData/workspace-layout.json`（不进入 SQLite）：版本 1，最多 50 个标签、标题最多 500 字符、文件上限 64 KiB；校验页面类型、UUID、唯一键、激活项与模块一致、Storage/Garden 键归属、侧栏宽度 320–480、专题/文献目录折叠布尔值，以及可选 `gardenView`（`tree`/`paths`）和 `gardenExpanded`（最多 500 个去重 UUID）；未知字段在写入时丢弃。旧布局缺少 Garden 字段时使用默认值。写入使用临时文件加 rename，并串行化；文件不含正文、密钥、聊天输入、任务结果或未提交表单。读取失败、版本/结构损坏或校验不通过时回退 Storage 首页。布局是界面便利状态，不是业务备份。
+主进程 `Layout` 将界面状态写入 `userData/workspace-layout.json`（不进入 SQLite）：版本 1，最多 50 个标签、标题最多 500 字符、文件上限 64 KiB；校验页面类型、UUID、唯一键、激活项与模块一致、Storage/Garden 键归属、侧栏宽度 280–720、可选 `panes`（`storageDirectory` 180–560、`readerSidebar` 280–720，未知识别区域忽略）、专题/文献目录折叠布尔值，以及可选 `gardenView`（`tree`/`paths`）和 `gardenExpanded`（最多 500 个去重 UUID）；未知字段在写入时丢弃。旧布局缺少 Garden 或 `panes` 字段时使用默认值。写入使用临时文件加 rename，并串行化；文件不含正文、密钥、聊天输入、任务结果或未提交表单。读取失败、版本/结构损坏或校验不通过时回退 Storage 首页。布局是界面便利状态，不是业务备份。
 
 ## 数据所有权与一致性
 
@@ -48,7 +48,7 @@ AI 优化的材料范围默认是当前专题及子专题，显式切换到全�
 - `documents` 保存格式、媒体类型、活动抽取版本、解析版本/状态、解析器与配置指纹；`document_blocks` 保存按版本和顺序排列的内容块、类型、章节路径、物理页（仅 PDF/OCR 有真实页）和定位。旧 `chunks` 继续作为 PDF 兼容索引，内容块 ID 与对应 chunk ID 一致；旧引用快照不重写，来源可用性按活动版本动态计算。
 - 解析版本与活动版本分离：尝试解析递增 `parse_version`；成功才切换 `extraction_version` 并删除/失效派生索引；失败保留上一活动版本和其内容块，记录 `parse_status/parse_warning`。重新解析成功后旧内容块仍可按版本读取，但不再作为当前来源。
 - `parser_settings` 保存增强解析开关、Docling/LibreOffice 路径、超时、OCR 开关/模式/引擎和版本；能力检测与测试只读取独立用户环境，不把组件装进 Yorw 运行时。
-- 当前 schema 由 001–032 顺序迁移组成；020 文献整理、021 逻辑目录、022 生成历史与采纳审计、023 专题删除、024 文献问答压缩状态，025 模型配置、026 研究会话、027 研究记忆、028 笔记身份与范围，029 统一关系与方案，030 持久化工具调用记录，031 会话分区，032 受控服务开关与工具执行记录，相关合同见后文。001–019 的主要变更：012 增加文献标签与总结，013 增加检索历史，014 增加文献关系，015 增加文献—专题关系，016 增加内容块与解析版本，017 增加处理器设置，018 增加 OCR 引擎，019 增加 document_previews 和 preview_locations。升级已有库前用 SQLite backup API 备份；逐迁移事务、外键及完整性检查；校验历史 checksum，拒绝较新数据库。不要修改已应用 SQL。写入经 RLock 与短事务串行化，网络请求不占写事务，启用 WAL 和 busy_timeout。
+- 当前 schema 由 001–036 顺序迁移组成；020 文献整理、021 逻辑目录、022 生成历史与采纳审计、023 专题删除、024 文献问答压缩状态，025 模型配置、026 研究会话、027 研究记忆、028 笔记身份与范围，029 统一关系与方案，030 持久化工具调用记录，031 会话分区，032 受控服务开关与工具执行记录，033 检索语义授权、034 联网研究、035 研究记忆语义索引、036 独立 Crossref 授权，相关合同见后文。001–019 的主要变更：012 增加文献标签与总结，013 增加检索历史，014 增加文献关系，015 增加文献—专题关系，016 增加内容块与解析版本，017 增加处理器设置，018 增加 OCR 引擎，019 增加 document_previews 和 preview_locations。升级已有库前用 SQLite backup API 备份；逐迁移事务、外键及完整性检查；校验历史 checksum，拒绝较新数据库。不要修改已应用 SQL。写入经 RLock 与短事务串行化，网络请求不占写事务，启用 WAL 和 busy_timeout。
 - 正文保存比较 base_revision_id，目录修改比较 version。追加保留旧正文，合并原始来源并重排新增 S 编号；替换及回退创建新修订。动态 available 状态不写回不可变来源。
 
 ## 统一 AI 工作流
@@ -363,7 +363,7 @@ Host 在任务接入时记录当前服务状态。撤销或关闭会停止已接
 
 ### Garden 联网与网页证据
 
-迁移 034 新增版本化 web_preferences（默认关闭）及 research_tasks.web_sources_json。Exa 是唯一运行时供应商，Host 只声明 web_search 和 web_fetch，远程工具匹配固定名称及最小参数。Exa 端点固定，HTTP 客户端关闭重定向且不用环境代理。Tavily 仅在工作区外的公开对照脚本中使用。密钥留在 Electron 主进程安全存储，批准与检测走私有请求头。
+迁移 034 新增版本化 web_preferences（默认关闭）及 research_tasks.web_sources_json。网页正文由 Exa 提供，对应工具为 web_search 和 web_fetch，远程工具匹配固定名称及最小参数。Exa 端点固定，HTTP 客户端关闭重定向且不用环境代理。Tavily 仅在工作区外的公开对照脚本中使用。密钥留在 Electron 主进程安全存储，批准与检测走私有请求头。
 
 待确认项保存在后端内存并绑定任务、调用 ID、精确参数、设置版本和期限。每轮可集中展示，每项独立决定。请求进入外部调用前一次性消费授权，并重验任务、配置和期限。停止、范围变化或重启使未执行授权失效。过期、拒绝和远端服务错误返回可继续推理的结构化状态。审计事件保留状态和计数，待确认参数和密钥不作为历史授权持久化。
 
@@ -386,3 +386,25 @@ Host 在任务接入时记录当前服务状态。撤销或关闭会停止已接
 任务保存召回 ID、文本指纹、指引和历史依赖。可见召回卡片按当前授权和来源重新解析。遗忘排除同时作用于同源的迁移记录和依赖它的历史答复，防止通过下一轮历史或后台整理重新引入。原始活动与历史会话正文按既有保留规则保存，仍可人工查看。Markdown 只用于导出。
 
 研究窗口用单个游标同步循环消费增量事件，流式回答与网络中断通过有限状态快照补齐。窗口草稿按工作区 ID 和会话保存在该 Electron 配置文件内，重新打开不会发送。切换会话时隔离未完成请求响应，成功发送仅清理对应草稿。
+
+## 桌面主题
+
+renderer/design/theme.ts 在 React 挂载前读取本机 localStorage 的 yorw.appearance，缺失或无效时使用 light。system 通过 matchMedia 监听系统变化。根元素 data-theme 只承载实际浅深色，组件通过 useSyncExternalStore 同步偏好。存储不可用时仅在本次会话中生效。主窗口加载后显示，不增加 IPC、数据库字段或工作区导出项。
+
+design/tokens.css 汇集浅深色、排版和控件。已有 --ui-*、--work-* 变量转接语义色。PDF 保留浅色纸面和原始画布，Markdown 在应用内按主题排版。
+
+## Garden 与 House 界面状态
+
+会话与专题目录使用 SplitPane，并沿用本机 yorw-research-history-width、yorw-garden-directory-width 偏好。搜索只筛选已加载的标题，不发出模型请求。工具摘要按本轮 tool_calls 统计，成功调用返回的引用编号去重。行内编号只关联本轮已返回的来源。研究回答使用 remark-math 和本地 KaTeX，禁用可信命令，限制展开和尺寸，笔记不启用数学插件。
+
+Garden 首页通过 research-launch 区分 edit-home 与 send-home。编辑路径只切换标签并绑定 home 草稿，文字、附件与范围随两处编辑同步，保留独立的 new 草稿及历史会话草稿。仅显式发送进入 research.ask。
+
+House 仅在首页挂载目录，详情页使用单列。包括外观与布局在内的入口统一打开 settings 标签。主进程校验和渲染端恢复共用 shared/house-settings.ts 的设置清单。设置标签保持挂载，house-forms 记录关闭前的脏状态与保存回调，密钥不进入布局。联网设置保存后通知助理重新查询脱敏状态。没有新增 IPC、SQL 迁移或联网提供商。
+
+## 研究书目服务
+
+迁移 036 在 web_preferences 追加 crossref_enabled 与 crossref_version，旧库默认关闭。与 Exa 分别校验版本，变更不会重置 Exa 密钥。受限 IPC 只读写布尔开关与版本，renderer 不发起外部请求。启用后的非附件任务对模型声明 search_papers、lookup_doi，附件任务沿用原有白名单。
+
+WebTask 复用任务授权队列、8 次外部调用预算、超时和停止检查。每次批准只允许相同工具、参数、任务及服务版本发送一次。Yorw Research Metadata 通过 MCP SDK 进程内内存通道处理一次请求，不监听新端口，不接收工作区、模型或 Exa 密钥。仅访问 https://api.crossref.org/works，关闭自动重定向和环境代理，串行执行并按限流头和 Retry-After 冷却，无自动重试。
+
+书目结果沿用 web_sources_json，带 provider=Crossref、kind=metadata、DOI、题名、作者、年份、出版物、类型、查询时间及 doi.org 链接。未知项为 null，作者最多 50 位并标记截断。按服务相关性顺序去重，每次最多十条，外部编号最多 W80。压缩保留书目身份。正式方案仍拒绝外部引用，接口不改写 Storage。

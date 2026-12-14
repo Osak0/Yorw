@@ -1,0 +1,6 @@
+/* One-pixel visual rule with a 12px pointer target. */
+.split-pane{width:12px;flex:none;cursor:col-resize;touch-action:none;position:relative;outline-offset:-2px;background:transparent}
+.split-pane::after{content:'';position:absolute;left:5px;top:0;bottom:0;width:1px;background:var(--line);border-radius:1px;transition:background .12s ease,width .12s ease}
+.split-pane:hover::after,.split-pane:focus-visible::after,.split-pane[data-dragging=true]::after{background:var(--accent);width:2px}
+.split-pane:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media (prefers-reduced-motion: reduce){.split-pane::after{transition:none}}

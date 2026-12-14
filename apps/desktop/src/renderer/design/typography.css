@@ -1,0 +1,19 @@
+body {
+  font: 15px/1.65 "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+code, pre, .cm-editor .cm-content { font-family: "Cascadia Mono", Consolas, monospace }
+:where(pre, code) { background: var(--sidebar); color: var(--ink) }
+:where(pre) { padding: var(--space-3); overflow: auto }
+:where(a) { color: var(--accent) }
+:where(blockquote) { color: var(--muted); border-inline-start: 3px solid var(--line); padding-inline-start: var(--space-3) }
+.cm-editor { --cm-selection-background: var(--selected); color: var(--ink) }
+.cm-editor .cm-content { caret-color: var(--ink) }
+.cm-editor .cm-cursor { border-color: var(--ink) }
+.cm-editor .cm-gutters { color: var(--muted); background: var(--sidebar); border-color: var(--line) }
+.cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: var(--hover) }
+[data-theme=dark] .cm-editor .cm-content span { color: inherit }
+
+[data-theme=dark] .cm-editor .cm-selectionBackground,
+[data-theme=dark] .cm-editor.cm-focused .cm-selectionLayer .cm-selectionBackground { background: var(--selected) }
+.cm-editor .cm-panels, .cm-editor .cm-tooltip { background: var(--sidebar); color: var(--ink); border-color: var(--line) }
+.cm-editor .cm-panel :is(.cm-textfield, .cm-button) { background: var(--surface); color: var(--ink); border-color: var(--control-line) }

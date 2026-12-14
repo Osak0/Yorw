@@ -3,7 +3,7 @@ const descriptions:Record<string,string>={
  browse_library:'已查看目录',search_library:'已搜索目录',list_selected_documents:'已核对所选文献',
  inspect_document:'已查看文献',inspect_topic:'已查看专题',inspect_proposals:'已查看方案状态',
  inspect_workspace:'已查看工作区结构',browse_garden:'已查看专题结构',propose_changes:'已生成待采纳方案',
- web_search:'已处理网页搜索',web_fetch:'已处理网页读取'
+ search_papers:'已处理学术检索',lookup_doi:'已处理 DOI 核验',web_search:'已处理网页搜索',web_fetch:'已处理网页读取'
 }
 export function researchStage(kind:string,data:Record<string,unknown>):string|undefined {
  if(kind==='started')return '正在理解研究问题'

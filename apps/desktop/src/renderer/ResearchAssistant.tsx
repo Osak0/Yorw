@@ -1,11 +1,13 @@
+import {ResearchActivity,AnswerActions,WebIndicator} from './ResearchActivity'
+import {Plus,PanelLeftClose,PanelLeftOpen,Ellipsis} from 'lucide-react'
 import {researchStage} from './research-events'
 import {ResearchRecall} from './ResearchRecall'
-import {emptyDraft,useResearchDrafts} from './research-drafts'
+import {emptyDraft,useResearchDrafts,type ResearchDraft} from './research-drafts'
 import {ResearchWebPanel} from './WebResearch'
 import {ReplyReferences} from './ReplyReferences'
 import {ResearchSessionList} from './ResearchSessionList'
-import {DirectorySplitter,useDirectoryWidth} from './DirectorySplitter'
-import {MoreActions,ContextHelp,useSuccessExpiry} from './WorkspaceUI'
+import {SplitPane,useGardenPane} from './SplitPane'
+import {MoreActions,useSuccessExpiry} from './WorkspaceUI'
 import {ProposalList} from './Collaboration'
 import React,{useContext,useEffect,useRef,useState} from 'react'
 import {ResearchAttachments} from './ResearchAttachments'
@@ -29,16 +31,44 @@ export function ResearchEntry({topics}:{topics:Topic[]}){
  const [text,setText]=useState(''),[scope,setScope]=useState('workspace')
  const [attachments,setAttachments]=useState<Attachment[]>([])
  useEffect(()=>{if(draft.ready){const stored=draft.read('home');if(stored){setText(stored.text);setAttachments(stored.attachments);setScope(scopeValue(stored.scope))}}},[draft.ready])
- function saveHome(text:string,files:Attachment[],scope:string){draft.save('home',{text,attachments:files,scope:scopeFrom(scope)})}
+ useEffect(()=>{
+  const sync=(event:Event)=>{
+   const value=(event as CustomEvent<ResearchDraft>).detail
+   setText(value.text);setAttachments(value.attachments);setScope(scopeValue(value.scope))
+  }
+  window.addEventListener('research-home-edit',sync)
+  return()=>window.removeEventListener('research-home-edit',sync)
+ },[])
+ function saveHome(text:string,files:Attachment[],scope:string){
+  const detail={text,attachments:files,scope:scopeFrom(scope)}
+  draft.save('home',detail)
+  window.dispatchEvent(new CustomEvent('research-entry-edit',{detail}))
+ }
  useEffect(()=>{const accepted=(event:Event)=>{const detail=(event as CustomEvent<{question:string;home:boolean}>).detail;if(detail.home&&detail.question===text){setText('');setAttachments([]);saveHome('',[],scope)}};window.addEventListener('research-input-accepted',accepted);return()=>window.removeEventListener('research-input-accepted',accepted)},[text,scope,draft.ready])
- return <section className="research-entry" aria-label="研究助理入口"><label htmlFor="research-home-input">研究助理</label><ResearchComposer id="research-home-input" value={text} onChange={value=>{setText(value);saveHome(value,attachments,scope)}} onSend={()=>{if(text.trim())openResearch(text,scopeFrom(scope),attachments,true)}} label="首页研究问题" placeholder="讨论研究问题、梳理思路或查找本地资料" controls={<><ResearchAttachments value={attachments} onChange={files=>{setAttachments(files);saveHome(text,files,scope)}}/><select aria-label="首页研究范围" value={scope} onChange={e=>{setScope(e.target.value);saveHome(text,attachments,e.target.value)}}><option value="workspace">整个工作区</option>{topics.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select><button type="button" onClick={()=>openResearch('',scopeFrom(scope))}>历史会话</button></>}/></section>
+ return <section className="research-entry" aria-label="研究助理入口"><label htmlFor="research-home-input">研究助理</label><ResearchComposer id="research-home-input" onOpenChat={()=>openResearch(text,scopeFrom(scope),attachments,'edit-home')} value={text} onChange={value=>{setText(value);saveHome(value,attachments,scope)}} onSend={()=>{if(text.trim())openResearch(text,scopeFrom(scope),attachments,'send-home')}} label="首页研究问题" placeholder="讨论研究问题、梳理思路或查找本地资料" controls={<><ResearchAttachments value={attachments} onChange={files=>{setAttachments(files);saveHome(text,files,scope)}}/><select aria-label="首页研究范围" value={scope} onChange={e=>{setScope(e.target.value);saveHome(text,attachments,e.target.value)}}><option value="workspace">整个工作区</option>{topics.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select><button type="button" onClick={()=>openResearch('',scopeFrom(scope))}>历史会话</button></>}/></section>
 }
 export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:string)=>void;onOpenNote:(id:string)=>void}){
  const [attachments,setAttachments]=useState<Attachment[]>([])
  const draft=useResearchDrafts()
  const navigationEpoch=useRef(0),loadEpoch=useRef(0)
+ const editingHome=useRef(false)
+ function saveInput(value:string,files:Attachment[],range:ResearchScope){
+  const detail={text:value,attachments:files,scope:range}
+  draft.save(selected??(editingHome.current?'home':'new'),detail)
+  if(!selected&&editingHome.current)window.dispatchEvent(new CustomEvent('research-home-edit',{detail}))
+ }
+ useEffect(()=>{
+  const sync=(event:Event)=>{
+   if(!editingHome.current)return
+   const value=(event as CustomEvent<ResearchDraft>).detail
+   request.current=null
+   setText(value.text);setAttachments(value.attachments);setScope(value.scope)
+  }
+  window.addEventListener('research-entry-edit',sync)
+  return()=>window.removeEventListener('research-entry-edit',sync)
+ },[])
  const restored=useRef(false)
- const historyWidth=useDirectoryWidth('yorw-research-history-width')
+ const historyWidth=useGardenPane('yorw-research-history-width')
  const [memoryOpen,setMemoryOpen]=useState(false)
  const [away,setAway]=useState(false),[unread,setUnread]=useState(false)
  const navigate=useContext(SourceNavigationContext)
@@ -81,10 +111,10 @@ export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:stri
   const interval=setInterval(()=>void sync(),600)
   return()=>{active=false;clearInterval(interval)}
  },[selected])
- useEffect(()=>{if(follow.current&&body.current)body.current.scrollTop=body.current.scrollHeight;else if(body.current)setUnread(true)},[view?.items.map(t=>t.body_md.length+':'+t.status).join('|')])
- async function send(question=text,newScope=scope,newSession=selected,files=attachments,home=false){
+ useEffect(()=>{if(follow.current&&body.current)body.current.scrollTop=body.current.scrollHeight;else if(body.current)setUnread(true)},[view?.items.map(t=>t.id+':'+t.body_md.length+':'+t.status+':'+t.web_pending?.length).join('|')])
+ async function send(question=text,newScope=scope,newSession=selected,files=attachments,home=editingHome.current){
   if(!question.trim()||busy)return
-  setBusy(true);setNotice('');follow.current=true
+  setBusy(true);setNotice('');setAway(false);setUnread(false);follow.current=true
   const nav=navigationEpoch.current
   const payload=request.current??{...(files.length?{selected_document_ids:files.map(d=>d.id)}:{}),session_id:newSession,scope:newScope,question,request_id:crypto.randomUUID(),...(profile?{profile_id:profile}:{})}
   request.current=payload
@@ -98,6 +128,7 @@ export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:stri
     if(navigationEpoch.current===nav){
      if(ownsDraft||!newSession||home){setText('');setAttachments([])}
      request.current=null
+     editingHome.current=false
      selectedRef.current=result.value.session_id;setSelected(result.value.session_id);setEarlier([]);setOlderBefore(undefined)
      await load(result.value.session_id)
     }
@@ -107,6 +138,7 @@ export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:stri
   finally{setBusy(false)}
  }
  function choose(id:string|null,nextScope:ResearchScope={mode:'workspace',topic_id:null},question=''){
+  editingHome.current=false
   navigationEpoch.current++
   loadEpoch.current++
   const stored=draft.read(id??'new')
@@ -114,10 +146,32 @@ export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:stri
   setAttachments(stored?.attachments??[])
   setScope(id?nextScope:stored?.scope??nextScope)
   setText(question||stored?.text||'')
-  setNotice('');follow.current=true
+  setNotice('');setAway(false);setUnread(false);follow.current=true
  }
- useEffect(()=>{function launch(){const value=researchLaunch();if(!value||!value.sequence||value.sequence===launchSeen.current)return;launchSeen.current=value.sequence;choose(null,value.scope,value.question);if(value.question){request.current=null;setAttachments(value.attachments);setScope(value.scope);void send(value.question,value.scope,null,value.attachments,value.fromHome)}}launch();window.addEventListener('research-open',launch);return()=>window.removeEventListener('research-open',launch)},[profile,busy,selected,text,attachments,draft.ready])
- async function changeScope(id:string){request.current=null;const next=scopeFrom(id);if(!view){setScope(next);draft.save('new',{text,attachments,scope:next});return}setBusy(true);try{const result=await window.yorw.research.edit({id:view.session.id,version:view.session.version,scope:next});if(result.ok){setScope(result.value.scope);await load(result.value.id);setNotice('研究范围已修改，旧消息保留，后续上下文按新范围核对。')}else setNotice(label(result.code))}finally{setBusy(false)}}
+ useEffect(()=>{
+  function launch(){
+   const value=researchLaunch()
+   if(!value||value.sequence===launchSeen.current)return
+   launchSeen.current=value.sequence
+   choose(null,value.scope,value.question)
+   if(value.mode==='edit-home'){
+    // Keep the independent new-session draft intact, even for an attachments-only handoff.
+    restored.current=true
+    editingHome.current=true
+    setText(value.question);setAttachments(value.attachments);setScope(value.scope)
+    requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>('.research-host textarea[aria-label="研究问题"]')?.focus())
+    return
+   }
+   if(value.question){
+    setAttachments(value.attachments);setScope(value.scope)
+    void send(value.question,value.scope,null,value.attachments,value.mode==='send-home')
+   }
+  }
+  launch()
+  window.addEventListener('research-open',launch)
+  return()=>window.removeEventListener('research-open',launch)
+ },[profile,busy,selected,text,attachments,draft.ready])
+ async function changeScope(id:string){request.current=null;const next=scopeFrom(id);if(!view){setScope(next);saveInput(text,attachments,next);return}setBusy(true);try{const result=await window.yorw.research.edit({id:view.session.id,version:view.session.version,scope:next});if(result.ok){setScope(result.value.scope);await load(result.value.id);setNotice('研究范围已修改，旧消息保留，后续上下文按新范围核对。')}else setNotice(label(result.code))}finally{setBusy(false)}}
  async function renameSession(session:ResearchSession,title:string){const result=await window.yorw.research.edit({id:session.id,version:session.version,title});if(!result.ok){setNotice(label(result.code));return false}await refresh();if(selectedRef.current===session.id)await load(session.id);return true}
  async function moveSession(session:ResearchSession,partition:string){const result=await window.yorw.research.edit({id:session.id,version:session.version,partition});if(!result.ok){setNotice(label(result.code));return false}await refresh();if(selectedRef.current===session.id)await load(session.id);return true}
  async function editPartition(name:string,partition:string){for(const session of sessions.filter(item=>item.partition===name)){const result=await window.yorw.research.edit({id:session.id,version:session.version,partition});if(!result.ok){setNotice(label(result.code));await refresh();return false}}await refresh();if(selectedRef.current)await load(selectedRef.current);return true}
@@ -127,13 +181,14 @@ export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:stri
  function removeSession(session:ResearchSession){if(!window.confirm('删除此会话？它将不再参与助理上下文，已采纳的正式资料保留。'))return;void window.yorw.research.remove({id:session.id,version:session.version}).then(result=>{if(result.ok){draft.save(session.id,emptyDraft());if(selectedRef.current===session.id)choose(null);void refresh()}else setNotice(label(result.code))})}
  const tasks=[...earlier,...(view?.items??[])],running=tasks.find(t=>t.status==='running')
  runningRef.current=!!running
- return <div className={`research-workspace${history?'':' history-collapsed'}`} aria-label="研究助理会话" style={{'--research-history-width':`${historyWidth.width}px`} as React.CSSProperties}>
- {history&&<aside className="research-history"><div className="research-history-toolbar"><strong>历史会话</strong><button onClick={()=>setHistory(false)}>收起</button></div><label className="research-history-archived"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/>显示归档</label><ResearchSessionList sessions={sessions} selected={selected} archived={archived} onOpen={s=>choose(s.id,s.scope)} onRename={renameSession} onPartition={moveSession} onRenamePartition={renamePartition} onRemovePartition={removePartition} onArchive={archiveSession} onRemove={removeSession}/></aside>}
- {history&&<DirectorySplitter label="调整历史会话宽度" width={historyWidth.width} onResize={historyWidth.update}/>}
+ return <div ref={historyWidth.containerRef} className={`research-workspace${history?'':' history-collapsed'}`} aria-label="研究助理会话" style={{'--research-history-width':`${historyWidth.width}px`} as React.CSSProperties}>
+ {history&&<aside className="research-history"><div className="research-history-toolbar"><button className="ghost" onClick={()=>choose(null)}><Plus size={16}/>新会话</button><button className="ghost" title="收起会话" aria-label="收起会话" onClick={()=>setHistory(false)}><PanelLeftClose size={18}/></button></div><label className="research-history-archived"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/>显示归档</label><ResearchSessionList sessions={sessions} selected={selected} archived={archived} onOpen={s=>choose(s.id,s.scope)} onRename={renameSession} onPartition={moveSession} onRenamePartition={renamePartition} onRemovePartition={removePartition} onArchive={archiveSession} onRemove={removeSession}/></aside>}
+ {history&&<SplitPane pane={historyWidth} label="调整历史会话宽度"/>}
  {memoryOpen&&<ResearchMemoryPanel initialScope={scope.topic_id??'global'} topics={topics} onClose={()=>setMemoryOpen(false)}/>}
- <section className="research-conversation"><header className="research-toolbar">{!history&&<button onClick={()=>setHistory(true)}>历史会话</button>}<button onClick={()=>setMemoryOpen(true)}>研究记忆</button><strong>{view?.session.title??'研究讨论'}</strong><button onClick={()=>choose(null)}>新会话</button>
- {view&&<MoreActions label="会话操作"><button disabled={busy} onClick={()=>{void window.yorw.research.edit({id:view.session.id,version:view.session.version,archived:!view.session.archived}).then(r=>{if(r.ok){void load(view.session.id);void refresh()}else setNotice(label(r.code))})}}>{view.session.archived?'恢复会话':'归档'}</button><button onClick={()=>{if(window.confirm('删除此会话？它将不再参与助理上下文，已采纳的正式资料保留。'))void window.yorw.research.remove({id:view.session.id,version:view.session.version}).then(r=>{if(r.ok){draft.save(view.session.id,emptyDraft());choose(null);void refresh()}else setNotice(label(r.code))})}}>删除</button></MoreActions>}</header>
- <p className="research-notice" role="status">{notice||toolStage||(draft.persistError?'草稿当前只能保存在本次窗口。':'')}</p>
+ <section className="research-conversation"><header className="research-toolbar">{!history&&<button className="ghost" title="历史会话" aria-label="历史会话" onClick={()=>setHistory(true)}><PanelLeftOpen size={18}/></button>}<button onClick={()=>setMemoryOpen(true)}>研究记忆</button><strong>{view?.session.title??'研究讨论'}</strong>{!history&&<button onClick={()=>choose(null)}>新会话</button>}
+ {view&&<MoreActions label="会话操作" icon={<Ellipsis size={18}/>}><button disabled={busy} onClick={()=>{void window.yorw.research.edit({id:view.session.id,version:view.session.version,archived:!view.session.archived}).then(r=>{if(r.ok){void load(view.session.id);void refresh()}else setNotice(label(r.code))})}}>{view.session.archived?'恢复会话':'归档'}</button><button onClick={()=>{if(window.confirm('删除此会话？它将不再参与助理上下文，已采纳的正式资料保留。'))void window.yorw.research.remove({id:view.session.id,version:view.session.version}).then(r=>{if(r.ok){draft.save(view.session.id,emptyDraft());choose(null);void refresh()}else setNotice(label(r.code))})}}>删除</button></MoreActions>}</header>
+  {away&&!!running?.web_pending?.length&&<button onClick={()=>body.current?.querySelector('[aria-label="待确认联网请求"]')?.scrollIntoView({block:'nearest'})}>查看待确认联网请求</button>}
+ <p className="research-notice"  role="status">{notice||toolStage||(draft.persistError?'草稿当前只能保存在本次窗口。':'')}</p>
  <div className="research-messages" ref={body} onScroll={()=>{if(body.current){const atBottom=body.current.scrollHeight-body.current.scrollTop-body.current.clientHeight<70;follow.current=atBottom;setAway(!atBottom);if(atBottom)setUnread(false)}}}>
  {view&&(olderBefore===undefined?view.before:olderBefore)&&<button onClick={()=>void window.yorw.research.get({id:view.session.id,before:olderBefore===undefined?view.before!:olderBefore!}).then(r=>{if(r.ok){setEarlier(old=>[...r.value.items,...old]);setOlderBefore(r.value.before)}})}>载入更早消息</button>}
  {!tasks.length&&<p>提出研究问题，查找材料或梳理思路。</p>}
@@ -141,16 +196,14 @@ export function ResearchAssistant({onOpenTopic,onOpenNote}:{onOpenTopic:(id:stri
  {task.selected_documents?.length ? <div className="attachment-history">本轮附件 · {task.selected_documents.map(d=>d.original_name).join('、')}
  {task.status!=='running'&&task.selected_documents.filter(d=>!task.sources.some(s=>s.document_id===d.id)).map(d=><div key={d.id}>未取得原文证据 · {d.original_name}</div>)}
  </div>:null}
- {!!task.tool_calls?.length&&<details className="attachment-history"><summary>查看工具记录（{task.tool_calls.length}）</summary>
- {task.tool_calls.map(call=><div key={call.call_id}>{call.transport==='mcp'?'MCP':'原生'} · {call.name} · {call.status==='ok'?'成功':call.status==='blocked'?'已拦截':'失败'}
- {call.elapsed_ms!=null&&` · ${call.elapsed_ms<0.01?'<0.01':call.elapsed_ms.toFixed(2)} ms`}{call.replayed&&' · 复用结果'}{call.truncated&&' · 已截断'}{call.citations?.map(c=>' ['+c+']')}</div>)}</details>}
- <ContextHelp label="回答配置"><small>{task.profile.name} · {task.profile.model} · {task.scope.mode==='topic'?'专题范围':'工作区范围'}</small></ContextHelp><MarkdownPreview body={task.body_md||(task.status==='running'?'正在检索与思考…':'暂无回复正文。')}/><ReplyReferences items={task.references??[]}/><ProposalList taskId={task.id} refreshKey={`${task.status}:${task.tool_calls?.length??0}`} proposalIds={task.related_proposal_ids??[]}/><div className="research-sources">{task.sources.map(source=><button key={source.citation} disabled={!source.available} onClick={()=>{if(source.kind==='document'&&source.document_id)navigate(source.document_id,{page:source.page,block_id:source.block_id,evidence:source.text});else if(source.kind==='topic')onOpenTopic(source.object_id);else if(source.document_id)window.dispatchEvent(new CustomEvent('reading-note-open',{detail:{document_id:source.document_id,note_id:source.object_id}}))}}>[{source.citation}] {source.title}{source.page?` · 第 ${source.page} 页`:''}{!source.available?' · 来源不可用':''}</button>)}</div>{task.tool_calls?.some(call=>call.name==='search_local'&&!!call.summary?.reason)&&<p role="status">语义检索不可用，已改用本地文字匹配。</p>}<ResearchRecall items={task.memory_recall??[]} onChange={()=>void load(task.session_id)} onSource={source=>{
+ <ResearchActivity task={task}/>
+ <MarkdownPreview citations={[...task.sources,...(task.web_sources??[])].map(source=>source.citation)} body={task.body_md||(task.status==='running'?'正在检索与思考…':'暂无回复正文。')}/><ReplyReferences items={task.references??[]}/><ProposalList taskId={task.id} refreshKey={`${task.status}:${task.tool_calls?.length??0}`} proposalIds={task.related_proposal_ids??[]}/>{!!task.sources.length&&<details className="research-sources"><summary>文献与工作区来源 · {task.sources.length}</summary>{task.sources.map(source=><button data-citation={source.citation} key={source.citation} disabled={!source.available} onClick={()=>{if(source.kind==='document'&&source.document_id)navigate(source.document_id,{page:source.page,block_id:source.block_id,evidence:source.text});else if(source.kind==='topic')onOpenTopic(source.object_id);else if(source.document_id)window.dispatchEvent(new CustomEvent('reading-note-open',{detail:{document_id:source.document_id,note_id:source.object_id}}))}}>[{source.citation}] {source.title}{source.page?` · 第 ${source.page} 页`:''}{!source.available?' · 来源不可用':''}</button>)}</details>}{task.tool_calls?.some(call=>call.name==='search_local'&&!!call.summary?.reason)&&<p role="status">语义检索不可用，已改用本地文字匹配。</p>}<ResearchRecall items={task.memory_recall??[]} onChange={()=>void load(task.session_id)} onSource={source=>{
     if(source.kind==='document'&&source.document_id){
      navigate(source.document_id,{page:source.page,block_id:source.block_id,evidence:source.text})
     }else if(source.kind==='topic'){onOpenTopic(source.object_id)}
     else if(source.document_id)window.dispatchEvent(new CustomEvent('reading-note-open',{detail:{document_id:source.document_id,note_id:source.object_id}}))
-   }}/><ResearchWebPanel task={task} onDecision={()=>void load(task.session_id)}/>{task.status!=='completed'&&(task.tool_calls??[]).filter(record=>record.status!=='ok').map(record=><p role="status" key={record.call_id}>{task.status==='running'&&record.correctable?'工具参数正在纠正：':'工具调用未完成：'}{record.error?.code??record.status}{record.error?.field?`（${record.error.field}）`:''}</p>)}{task.error_code&&<p role="status">{task.body_md?'已保留部分回答。'+label(task.error_code):label(task.error_code)}</p>}{task.status==='running'&&typeof task.usage.turns==='number'&&<p role="status">已执行 {task.usage.turns} 轮、{task.usage.tool_calls??0} 次工具调用</p>}{task.status==='running'?<button onClick={()=>void window.yorw.research.cancel(task.id).then(()=>void load(task.session_id))}>停止</button>:<button disabled={busy||!!running} onClick={()=>{request.current=null;void send(task.question,scope,selected,task.selected_documents??[])}}>重新回答</button>}</article>)}
- </div><ResearchComposer value={text} onChange={value=>{setText(value);request.current=null;draft.save(selected??'new',{text:value,attachments,scope})}} onSend={()=>void send()} disabled={busy||!!running||!!view?.session.archived} label="研究问题" placeholder="输入研究问题，也可以继续追问" controls={<><ResearchAttachments disabled={busy||!!running} value={attachments} onChange={files=>{setAttachments(files);request.current=null;draft.save(selected??'new',{text,attachments:files,scope})}}/><label>范围<select aria-label="研究范围" disabled={busy} value={scopeValue(scope)} onChange={e=>void changeScope(e.target.value)}><option value="workspace">整个工作区</option>{topics.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select></label><label>模型<select aria-label="研究模型" value={profile} disabled={busy||!!running} onChange={e=>{setProfile(e.target.value);request.current=null}}><option value="">使用默认研究模型</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label>{away&&unread&&<button type="button" onClick={()=>{follow.current=true;setAway(false);setUnread(false);if(body.current)body.current.scrollTop=body.current.scrollHeight}}>回到最新</button>}</>}/>
+   }}/><ResearchWebPanel task={task} onDecision={()=>void load(task.session_id)}/>{task.status!=='completed'&&(task.tool_calls??[]).filter(record=>record.status!=='ok').map(record=><p role="status" key={record.call_id}>{task.status==='running'&&record.correctable?'工具参数正在纠正：':'工具调用未完成：'}{record.error?.code??record.status}{record.error?.field?`（${record.error.field}）`:''}</p>)}{task.error_code&&<p role="status">{task.body_md?'已保留部分回答。'+label(task.error_code):label(task.error_code)}</p>}{task.status==='running'&&typeof task.usage.turns==='number'&&<p role="status">已执行 {task.usage.turns} 轮、{task.usage.tool_calls??0} 次工具调用</p>}{task.status!=='running'&&<AnswerActions body={task.body_md} disabled={busy||!!running||!!view?.session.archived} retry={()=>{request.current=null;void send(task.question,scope,selected,task.selected_documents??[])}}/>}</article>)}
+ </div><ResearchComposer onStop={running?()=>void window.yorw.research.cancel(running.id).then(r=>{if(!r.ok)setNotice(label(r.code));void load(running.session_id)}):undefined} value={text} onChange={value=>{setText(value);request.current=null;saveInput(value,attachments,scope)}} onSend={()=>void send()} disabled={busy||!!running||!!view?.session.archived} label="研究问题" placeholder="输入研究问题，也可以继续追问" controls={<><ResearchAttachments disabled={busy||!!running} value={attachments} onChange={files=>{setAttachments(files);request.current=null;saveInput(text,files,scope)}}/><label><select title="研究范围" aria-label="研究范围" disabled={busy} value={scopeValue(scope)} onChange={e=>void changeScope(e.target.value)}><option value="workspace">整个工作区</option>{topics.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select></label><label><select title="研究模型" aria-label="研究模型" value={profile} disabled={busy||!!running} onChange={e=>{setProfile(e.target.value);request.current=null}}><option value="">使用默认研究模型</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label><WebIndicator/>{away&&<button type="button" onClick={()=>{follow.current=true;setAway(false);setUnread(false);if(body.current)body.current.scrollTop=body.current.scrollHeight}}>{unread?'有新内容 · 回到最新':'回到最新'}</button>}</>}/>
 
  </section></div>
 }

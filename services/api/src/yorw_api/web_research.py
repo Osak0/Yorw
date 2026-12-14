@@ -12,6 +12,7 @@ from .library import now
 from .providers import ProbeError
 from .tool_errors import ToolFault
 from .tool_registry import ToolSpec
+from . import crossref
 from .web_provider import Exa, TOOLS, public_url
 
 APPROVAL_SECONDS = 90
@@ -53,6 +54,23 @@ class WebResearch:
         self.db = host.db
         self.provider = Exa()
         self.pending = {}
+        self.metadata = crossref.Crossref()
+
+    def metadata_settings(self):
+        row=self.host.rows('SELECT crossref_enabled,crossref_version FROM web_preferences')[0]
+        return {'provider':'Crossref','enabled':bool(row['crossref_enabled']),'version':row['crossref_version']}
+
+    def save_metadata(self,value):
+        with self.db.write() as conn:
+            if self.metadata_settings()['version']!=value.version:
+                raise HTTPException(409,detail='CONFIG_CONFLICT')
+            conn.execute('UPDATE web_preferences SET crossref_enabled=?,crossref_version=crossref_version+1',
+                         (int(value.enabled),))
+            return self.metadata_settings()
+
+    def config(self,name):
+        return self.metadata_settings() if name in crossref.PAPERS else self.settings()
+
 
     def settings(self):
         row = self.host.rows('SELECT enabled,version FROM web_preferences')[0]
@@ -89,12 +107,12 @@ class WebResearch:
     def decide(self,tid,approval_id,approved,key):
         with self.db.write() as conn:
             item = self.pending.get(tid,{}).get(approval_id)
-            settings = self.settings()
+            settings = self.config(item['tool']) if item else None
             if (not item or item['state']!='waiting' or time.monotonic()>=item['until']
                     or not self.live(tid) or not settings['enabled'] or item['version']!=settings['version']):
                 raise HTTPException(409,detail='WEB_APPROVAL_EXPIRED')
             item['state'] = 'approved' if approved else 'denied'
-            item['key'] = key if approved else ''
+            item['key'] = key if approved and item['provider']=='Exa' else ''
             self.host.event(conn,item['session_id'],tid,'web_decision',{'id':approval_id,'state':item['state']})
             return {'ok':True}
 
@@ -102,18 +120,23 @@ class WebResearch:
 class WebTask:
     def __init__(self,service,sid,tid,current):
         self.service,self.sid,self.tid,self.current = service,sid,tid,current
-        self.version = service.settings()['version']
+        self.versions = {name:service.config(name)['version'] for name in (*TOOLS,*crossref.PAPERS)
+                         if service.config(name)['enabled']}
         self.db = service.db
         self.web_calls = 0
         self.grants = {}
         self.sources = []
 
-    def active(self):
-        settings = self.service.settings()
-        return settings['enabled'] and settings['version']==self.version
+    def active(self,name):
+        settings = self.service.config(name)
+        return settings['enabled'] and settings['version']==self.versions.get(name)
 
     def register(self,registry):
-        for name in TOOLS:
+        for name in self.versions:
+            if name in crossref.PAPERS:
+                registry.register(ToolSpec(name,crossref.PAPERS[name][0],crossref.schema(name),'bibliography',
+                    lambda args,n=name:crossref.validate(n,args),lambda args:None,transport='mcp',permission='web'))
+                continue
             field = 'query' if name=='web_search' else 'url'
             text = ('Search public webpages using a short query, after user approval. Results are leads and cannot be cited.'
                     if name=='web_search' else
@@ -128,17 +151,15 @@ class WebTask:
         until = time.monotonic()+APPROVAL_SECONDS
         with self.db.write() as conn:
             self.current()
-            if not self.active():
-                return
             for call in calls:
-                if call.name not in TOOLS or call.fault or not isinstance(call.value,dict):
+                if call.name not in self.versions or not self.active(call.name) or call.fault or not isinstance(call.value,dict):
                     continue
                 self.web_calls += 1
                 if self.web_calls > MAX_WEB_CALLS:
                     break
-                args = validate(call.name,call.value)
+                args = (crossref.validate if call.name in crossref.PAPERS else validate)(call.name,call.value)
                 item = {'id':str(uuid4()),'task_id':self.tid,'session_id':self.sid,'call_id':call.id,
-                        'provider':'Exa','tool':call.name,'args':args,'until':until,'version':self.version,
+                        'provider':self.service.config(call.name)['provider'],'tool':call.name,'args':args,'until':until,'version':self.versions[call.name],
                         'state':'waiting','key':''}
                 todo[item['id']] = item
             if not todo:
@@ -149,7 +170,10 @@ class WebTask:
             while True:
                 self.current()
                 with self.db.lock:
-                    if not self.active() or all(item['state']!='waiting' for item in todo.values()):
+                    for item in todo.values():
+                        if not self.active(item['tool']):
+                            item['state']='expired'
+                    if all(item['state']!='waiting' for item in todo.values()):
                         break
                 remaining = until-time.monotonic()
                 if remaining<=0:
@@ -166,25 +190,28 @@ class WebTask:
                     self.service.host.event(conn,self.sid,self.tid,'web_pending_closed',{'count':expired})
 
     def execute(self,call):
-        if not self.active():
+        if not self.active(call.name):
             return {'state':'unavailable','code':'WEB_DISABLED'}
         item = self.grants.pop(call.id,None)
         if not item or item['state']!='approved':
             return {'state':'unavailable','code':('WEB_APPROVAL_EXPIRED' if item and item['state']=='waiting'
-                    else 'WEB_DENIED' if item else 'WEB_DISABLED' if not self.active() else 'WEB_CALL_LIMIT')}
+                    else 'WEB_DENIED' if item else 'WEB_DISABLED' if not self.active(call.name) else 'WEB_CALL_LIMIT')}
         if item['tool']!=call.name or item['args']!=call.value:
             return {'state':'unavailable','code':'WEB_APPROVAL_EXPIRED'}
         key = item.pop('key','')
 
         def can_send():
             self.current()
-            if not self.active():
+            if not self.active(call.name):
                 raise ProbeError('WEB_DISABLED')
             if time.monotonic()>=item['send_by']:
                 raise ProbeError('WEB_APPROVAL_EXPIRED')
         try:
             can_send()
-            result = self.service.provider.request(call.name,item['args'],key,can_send)
+            if call.name in crossref.PAPERS:
+                result = self.service.metadata.request(call.name,item['args'],can_send)
+            else:
+                result = self.service.provider.request(call.name,item['args'],key,can_send)
         except ProbeError as error:
             if error.code in ABORT_CODES:
                 raise
@@ -192,8 +219,17 @@ class WebTask:
 
         with self.db.write() as conn:
             self.current()
-            if not self.active():
+            if not self.active(call.name):
                 return {'state':'unavailable','code':'WEB_DISABLED'}
+            if call.name in crossref.PAPERS:
+                for work in result['items']:
+                    if not work['url']:
+                        continue
+                    work['citation']=f'W{len(self.sources)+1}'
+                    self.sources.append({**work,'domain':'doi.org','text':'书目元数据，仅限书目核验'})
+                conn.execute("UPDATE research_tasks SET web_sources_json=? WHERE id=? AND status='running'",
+                             (json.dumps(self.sources,ensure_ascii=False),self.tid))
+                return result
             if call.name=='web_search':
                 return {'state':'ok','items':result}
             if not result:

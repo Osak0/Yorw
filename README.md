@@ -3,10 +3,12 @@
 **Your own research workplace.** Windows 本地优先的科研阅读与知识工作区，将文献原件、带来源问答、阅读笔记与层级专题 Wiki 连接在同一可核查的工作流中。
 
 - **Storage（积累材料）**：批量导入 PDF、DOCX、DOC、Markdown 和 TXT，通过类文件系统的逻辑目录与搜索管理文献；阅读、混合检索、带 `[S]` 引用问答与阅读笔记可在阅读器侧栏或独立工作标签中无缝切换；支持正式元数据维护与 AI 辅助文献整理（按栏或全部原子采纳）。
-- **Garden（培育知识）**：以层级树和路径双视图组织研究专题；专题概览统一管理多份自有笔记、共享阅读笔记、关联材料与显式祖先笔记范围；研究助理支持指定工作区或专题范围、文件夹式会话分区、可纠正和遗忘的研究记忆、可恢复的会话草稿与可点击的资料导航卡片；所有新建专题、笔记写入与关联修改均先生成结构化方案预览，支持勾选部分采纳、前置依赖联动、版本冲突拦截与受保护撤回。
-- **House（安放工作区）**：管理本机 Workspace MCP 文献读取服务、Exa 联网逐次授权，管理语义检索授权，配置聊天模型、Embedding 检索服务、研究助理多模型 Profile（支持聊天连通性与三轮工具闭环检测）及可选外部解析组件，经系统安全存储保护 API 密钥，查看本地数据目录并导出已保存内容与来源清单快照。
+- **Garden（培育知识）**：以层级树和路径双视图组织研究专题；专题概览统一管理多份自有笔记、共享阅读笔记、关联材料与显式祖先笔记范围；研究助理支持指定工作区或专题范围、本地会话标题搜索、文件夹式会话分区、可纠正和遗忘的研究记忆、可恢复的会话草稿与可点击的资料导航卡片；所有新建专题、笔记写入与关联修改均先生成结构化方案预览，支持勾选部分采纳、前置依赖联动、版本冲突拦截与受保护撤回。
+- **House（安放工作区）**：通过首页目录打开独立标签，设置外观、研究记忆授权和模型，管理本机 Workspace MCP 文献读取服务、Exa 网页搜索与 Crossref 书目检索的独立开关和逐次授权，管理语义检索授权，配置聊天模型、Embedding 检索服务、研究助理多模型 Profile（支持聊天连通性与三轮工具闭环检测）及可选外部解析组件，经系统安全存储保护 API 密钥，查看本地数据目录并导出已保存内容与来源清单快照。
 
 ## 当前状态
+
+[7F 界面对照与回归证据](docs/history/7f/README.md) · [Exa 与 Crossref 评测](docs/history/7e-metadata.md)
 
 应用及后端版本号为 0.4.0，当前 SQLite 迁移版本见 [PLAN](PLAN.md)。Garden 支持从 Storage 选择文献，由研究助理通过 MCP 阅读并生成可核查、可部分采纳的专题计划。详见[使用指南](docs/user-guide.md#从所选文献建立专题)和 [v1.0.0 开发计划](PLAN_v1_0_0.md)。当前进度与验证状态见 [PLAN](PLAN.md)，旧版说明见 [v0.4.0](docs/releases/v0.4.0.md)。
 
@@ -254,8 +256,8 @@ pnpm.cmd dev
 | **[作品介绍 Word 版](docs/作品介绍.docx)** / [Markdown 源稿](docs/project-introduction.md) | **评委首读推荐**：项目详情与用法、核心亮点与交互精细度、演进与 AI 测试落地、关键技术与安全防死循环设计、6 张实机界面图、首次参赛与从 0 独立开发声明。 |
 | **[技术文档 Word 版](docs/技术文档.docx)** / [Markdown 源稿](docs/technical-report.md) | **工程纵深阐述**：开发态/运行态双层意图控制策略、4 条带对话编号的核心 Prompt 迭代实证链、四层安全架构与代码约束防线、三层可复现性严密论证。 |
 | [`../ai-cowork-history/`](../ai-cowork-history/) / [`提取结果/`](../ai-cowork-history/提取结果/README.md) | 提交材料外层完整保留的 Codex 与 Claude Code 原始开发会话导出及去噪纯对话提取稿索引。 |
-| [当前状态](PLAN.md) / [v1.0.0 开发计划](PLAN_v1_0_0.md) | 当前基线、八阶段目标、验收标准及人工 review 流程。 |
-| [产品约定](docs/product.md) / [现役架构](docs/architecture.md) | `Storage / Garden / House` 体验原则、现役进程通信、Schema 001–032 数据契约、检索与研究助理工作流。 |
+| [当前状态](PLAN.md) / [v1.0.0 开发计划](PLAN_v1_0_0.md) | 当前基线、各阶段目标（含 7A–7F）、验收标准及人工 review 流程。 |
+| [产品约定](docs/product.md) / [现役架构](docs/architecture.md) | `Storage / Garden / House` 体验原则、现役进程通信、Schema 001–036 数据契约、检索与研究助理工作流。 |
 | [开发指南](docs/development.md) / [使用指南](docs/user-guide.md) | 完整构建打包命令、全部原生窗口专项烟测入口、功能操作说明与异常处理边界。 |
 | [开发历史总索引](docs/history/README.md) | 完整保留从早期视觉设计、[v0.1.0](docs/history/v0.1.0.md)、[v0.2.0](docs/history/v0.2.0.md)、[v0.3.0](docs/history/v0.3.0-phase1.md) 到 [v0.4.0 实施与整改记录](docs/history/v0.4.0.md)、[发布准备记录](docs/history/v0.4.0-release-preparation.md) 的全过程决策与排障证据。 |
 

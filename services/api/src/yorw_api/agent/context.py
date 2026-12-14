@@ -131,6 +131,13 @@ def compact_tool(content):
     """
     value=tool_value(content)
     if value is None:return content[:600]+'…[较早工具输出已压缩]'
+    if value.get('result_type')=='bibliography':
+        # Preserve every registered citation even when a ten-item search ages out.
+        fields=('citation','kind','provider','doi','title','year','venue','work_type')
+        compact={'state':value.get('state'),'result_type':'bibliography','compacted':True,
+                 'items':[{k:item[k] for k in fields if k in item} for item in value.get('items',[])]}
+        if 'code' in value:compact['code']=value['code']
+        return json.dumps(compact,ensure_ascii=False)
     if is_evidence(content):
         keep={key:value[key] for key in ('kind','citation','title','page','document_id',
                                          'object_id','version','handle','block_id') if key in value}

@@ -23,7 +23,8 @@ test('library search matches filename, title, author, year and tags without a mo
 
 test('Storage home keeps the document directory and search, and can collapse the directory', () => {
   const props = {
-    activeDocumentId: null, activeTool: null as null, onToggleStorageDirectory() {}, onOpenDocument() {}, onOpenTool() {},
+    activeDocumentId: null, activeTool: null as null, onToggleStorageDirectory() {}, storageDirectoryWidth: 260,
+    onStorageDirectoryWidthChange() {}, onOpenDocument() {}, onOpenTool() {},
     onCollapseTool() {}, onCloseMetadata() {}, onNavigate() {}, onShowNotes() {}, onOpenTopic() {},
     pendingJump: null, onJumpApplied() {}, onShowLibrary() {}, onTitles() {}
   }

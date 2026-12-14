@@ -1,7 +1,7 @@
-.workspace-mcp{margin:20px 0;padding:22px;background:#fff;border:1px solid var(--ui-line);border-radius:8px}
+.workspace-mcp{margin:20px 0;padding:22px;background:var(--surface);border:1px solid var(--ui-line);border-radius:8px}
 .workspace-mcp header,.workspace-mcp footer,.workspace-tool{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .workspace-mcp h2{font-size:18px;margin:0 auto 0 0}
 .workspace-mcp h3{font-size:15px;margin:24px 0 8px}
-.workspace-mcp p,.workspace-mcp span[role=status],.workspace-tool code{color:var(--ui-muted,#61748a);font-size:13px;line-height:1.65}
+.workspace-mcp p,.workspace-mcp span[role=status],.workspace-tool code{color:var(--ui-muted,var(--muted));font-size:13px;line-height:1.65}
 .workspace-tool{justify-content:space-between;border-bottom:1px solid var(--ui-line);padding:10px 0}
 .workspace-mcp footer{margin-top:20px}

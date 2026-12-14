@@ -17,6 +17,17 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
   const results=data.messages.filter((m:any)=>m.role==='tool'),actual=!!data.tools.find((t:any)=>t.function.name==='read_local').function.parameters.properties.handle
   res.writeHead(200,{'Content-Type':'text/event-stream'})
   const emit=(delta:unknown,finish_reason:string|null=null)=>res.write('data: '+JSON.stringify({choices:[{delta,finish_reason}]})+'\n\n')
+  if(data.messages.some((m:any)=>m.role==='user'&&m.content==='Crossref approval fixture')){
+   if(!results.length){
+    const calls=[['search_papers',{query:'public fixture',year_from:2020,limit:3}],['lookup_doi',{doi:'https://doi.org/10.18653/v1/N19-1423'}]]
+    emit({tool_calls:calls.map(([name,args],index)=>({index,id:'metadata-'+index,type:'function',
+      function:{name,arguments:JSON.stringify(args)}}))},'tool_calls')
+   }else{
+    emit({content:results.every((r:any)=>JSON.parse(r.content).code==='WEB_DENIED')?'Local fallback only':'Unexpected response'},'stop')
+   }
+   res.end('data: [DONE]\n\n')
+   return
+  }
   if(data.messages.some((m:any)=>m.role==='user'&&m.content==='Public web approval fixture')){
    if(!results.length){
     const args=[{query:'Python pathlib official documentation'},{url:'https://example.org/source'}]
@@ -32,7 +43,7 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
   if(results.length<2){const name=results.length?'read_local':'search_local';let args:any={query:'fixture'}
    if(results.length){const found=JSON.parse(results[0].content).items[0];args=actual?{handle:found.handle}:{id:found.id}}
    const raw=JSON.stringify(args);emit({tool_calls:[{index:0,id:'call-'+results.length,type:'function',function:{name,arguments:raw.slice(0,3)}}]});emit({tool_calls:[{index:0,function:{arguments:raw.slice(3)}}]},'tool_calls')
-  }else{emit({content:actual?'The folder 验收目录 holds the fixture.pdf evidence ':'violet-42 '});await new Promise(r=>setTimeout(r,180));emit({content:'[S1].'},'stop')}
+  }else{emit({content:actual?'The folder 验收目录 holds the fixture.pdf evidence ':'violet-42 '});await new Promise(r=>setTimeout(r,actual?2200:180));emit({content:'[S1].'},'stop')}
   res.end('data: [DONE]\n\n')
  })
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -59,6 +70,12 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    if((await window.yorw.research.list()).value.items.length!==before)throw Error('EMPTY_CREATED')
    set(input,'Explain the original fixture evidence');await new Promise(r=>setTimeout(r,100));input.closest('form').requestSubmit()
    await wait(()=>document.querySelector('[aria-label="研究助理会话"]'),'ASSISTANT')
+   await wait(()=>document.querySelector('.research-host [aria-label="停止"]'),'STREAM_STARTED')
+   const splitter=document.querySelector('[aria-label="调整历史会话宽度"]')
+   const prior=Number(splitter.getAttribute('aria-valuenow'))
+   splitter.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))
+   await wait(()=>Number(splitter.getAttribute('aria-valuenow'))>prior,'STREAM_RESIZE')
+   if(!document.querySelector('.research-host [aria-label="停止"]'))throw Error('STREAM_INTERRUPTED')
    let sid
    await wait(async()=>{const r=await window.yorw.research.list();sid=r.value.items[0]?.id;if(!sid)return false;const v=await window.yorw.research.get({id:sid});return v.ok&&v.value.items[0]?.status==='completed'},'COMPLETE')
    await wait(()=>document.querySelector('.research-sources button'),'SOURCE')
@@ -97,7 +114,7 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    const count=(await window.yorw.research.list()).value.items.length
    click('Storage');document.querySelector('[data-tab-key^="assistant:"]').click();await new Promise(r=>setTimeout(r,200))
    if((await window.yorw.research.list()).value.items.length!==count)throw Error('AUTO_SWITCH')
-   const newButton=[...document.querySelectorAll('.research-toolbar button')].find(b=>b.textContent==='新会话');newButton.click();await new Promise(r=>setTimeout(r,200))
+   const newButton=[...document.querySelectorAll('.research-history-toolbar button,.research-toolbar button')].find(b=>b.textContent==='新会话');newButton.click();await new Promise(r=>setTimeout(r,200))
    if(document.querySelector('.research-turn'))throw Error('NEW_NOT_EMPTY')
    document.querySelector('.research-session-open').click();await wait(()=>document.querySelector('.research-turn'),'RESTORE')
    const countBeforeClose=(await window.yorw.research.list()).value.items.length
@@ -107,7 +124,7 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    await new Promise(r=>setTimeout(r,900))
    if((await window.yorw.research.list()).value.items.length!==countBeforeClose||document.querySelector('.research-turn'))throw Error('CLOSE_REPLAY')
    document.querySelector('.research-session-open').click();await wait(()=>document.querySelector('.research-turn'),'HISTORY_AGAIN')
-   return {emptyNoSession:true,searchReadCite:true,workspaceMcp:true,highlight:true,folderCardNavigation:true,documentCardNavigation:true,sessionManagement:true,userControlledHistory:true,noCloseReplay:true,sessionId:sid}
+   return {streamResize:true,emptyNoSession:true,searchReadCite:true,workspaceMcp:true,highlight:true,folderCardNavigation:true,documentCardNavigation:true,sessionManagement:true,userControlledHistory:true,noCloseReplay:true,sessionId:sid}
   })()`)
   if(embeddingCalls!==2)throw Error('GARDEN_EMBEDDING_COUNT')
   const retrievalProof=await window.webContents.executeJavaScript(`(async()=>{
@@ -201,6 +218,39 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
   })()`)
   if(webDecisions!==2||!webProof.noWebSources)throw Error('WEB_DECLINE_NOT_HONORED')
   await writeFile(join(folder,'web-research-smoke.json'),JSON.stringify(webProof,null,2))
+  if(process.argv.includes('--metadata-smoke')){
+   const evaluate=(code:string)=>window.webContents.executeJavaScript(`(async()=>{
+    const wait=async fn=>{for(let i=0;i<120;i++){const value=await fn();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error('METADATA_TIMEOUT')}
+    const button=text=>[...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&b.textContent===text&&!b.disabled)
+    ${code}
+   })()`)
+   await evaluate(`
+    button('House').click()
+    ;(await wait(()=>[...document.querySelectorAll('.house-entries button')].find(b=>b.querySelector('strong')?.textContent==='研究助理工具'))).click()
+    ;(await wait(()=>button('启用学术检索'))).click()
+    await wait(()=>button('关闭学术检索'))
+   `)
+   await writeFile(join(folder,'metadata-house.png'),(await window.webContents.capturePage()).toPNG())
+   await evaluate(`
+    document.querySelector('[data-tab-key^="assistant:"]').click()
+    ;(await wait(()=>button('新会话'))).click()
+    const input=document.querySelector('[aria-label="研究问题"]')
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Crossref approval fixture')
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+    await new Promise(r=>setTimeout(r,150))
+    input.closest('form').requestSubmit()
+    const panel=await wait(()=>document.querySelector('[aria-label="待确认联网请求"]'))
+    if(!['Crossref','public fixture','2020','最多 3 条','10.18653/v1/n19-1423'].every(t=>panel.textContent.includes(t)))throw Error('METADATA_ARGS')
+   `)
+   await writeFile(join(folder,'metadata-approval.png'),(await window.webContents.capturePage()).toPNG())
+   await evaluate(`
+    const deny=()=>[...document.querySelectorAll('.research-web button')].filter(b=>b.textContent==='拒绝此请求')
+    if(deny().length!==2)throw Error('METADATA_COUNT')
+    deny()[0].click()
+    ;(await wait(()=>deny().length===1&&button('拒绝此请求'))).click()
+    await wait(()=>document.querySelector('.research-turn')?.textContent.includes('Local fallback only'))
+   `)
+  }
   const draftRequestCount=requests
   const draftProof=await window.webContents.executeJavaScript(`(async()=>{
    const wait=async(fn,code)=>{for(let i=0;i<120;i++){const ok=await fn();if(ok)return ok;await new Promise(r=>setTimeout(r,100))}throw Error(code)}
@@ -253,7 +303,7 @@ export async function readResearchDraft(window:BrowserWindow) {
   },'DRAFT_ENTRY')
   const composer=()=>document.querySelector('[aria-label="研究问题"]')
   if(composer()?.value!=='未发送的研究草稿'){
-   const fresh=await wait(()=>[...document.querySelectorAll('.research-toolbar button')].find(b=>b.textContent==='新会话'),'DRAFT_NEW')
+   const fresh=await wait(()=>[...document.querySelectorAll('.research-history-toolbar button,.research-toolbar button')].find(b=>b.textContent==='新会话'),'DRAFT_NEW')
    fresh.click()
   }
   await wait(()=>composer()?.value==='未发送的研究草稿'&&!!document.querySelector('.research-conversation .attach-chips button[aria-label="移除 fixture.pdf"]'),'DRAFT_RESTORE')

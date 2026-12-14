@@ -89,9 +89,11 @@ export function PdfReader({ previewId, highlight, document: record, onClose, onN
     const host=viewport.current!
     const stop=()=>finishLocate()
     host.addEventListener('wheel',stop,{passive:true});host.addEventListener('touchstart',stop,{passive:true})
-    const measure=()=>{const style=getComputedStyle(host),available=Math.floor(host.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));if(available>0)setWidth(previous=>previous===available?previous:available)}
+    let timer: ReturnType<typeof setTimeout> | null = null, first = true
+    const apply=(available:number)=>setWidth(previous=>previous===available?previous:available)
+    const measure=()=>{const style=getComputedStyle(host),available=Math.floor(host.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));if(!(available>0))return;if(first){first=false;apply(available);return}if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=null;apply(available)},140)}
     const observer=new ResizeObserver(measure);measure();observer.observe(host)
-    return()=>{observer.disconnect();host.removeEventListener('wheel',stop);host.removeEventListener('touchstart',stop)}
+    return()=>{if(timer)clearTimeout(timer);observer.disconnect();host.removeEventListener('wheel',stop);host.removeEventListener('touchstart',stop)}
   },[finishLocate])
   useEffect(() => {
     let active = true

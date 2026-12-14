@@ -2,6 +2,7 @@
 
 Yorw 是 Windows 本地优先的科研阅读与知识工作区。先读 README.md、PLAN.md；开发 v1.0.0 时再读 [分阶段计划](PLAN_v1_0_0.md)，只执行当前获准阶段，交付后停止等待 osako 明确 review 通过；仅在改动涉及架构或历史时，再读对应 docs 文档。
 
+- 阶段七和八之间按 7A–7F 逐阶段交付并等待 osako review。涉及界面时优先使用 renderer/design 语义变量与 WorkspaceUI，验收浅色、深色和键盘操作。
 - 前端：Electron/electron-vite、React/TypeScript、CSS；后端：Python 3.12/FastAPI/SQLite。沿用锁文件，不顺手升级依赖或更换技术栈。
 - 启动与验证命令统一见 docs/development.md；数据、IPC、来源和迁移约定见 docs/architecture.md。
 - 产品命名固定为 Storage / Garden / House。以用户知识工作为中心，常规 AI 操作减少步骤，内部技术细节不默认暴露到业务界面。

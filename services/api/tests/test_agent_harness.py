@@ -24,7 +24,7 @@ def test_schema31_upgrade(tmp_path):
     db.close()
     db = Database(workspace)
     try:
-        assert db.version == 35
+        assert db.version == 36
         assert db.workspace_info()['workspace_id']==identity
         assert db.connection.execute('SELECT mcp_enabled FROM workspace_meta').fetchone()[0]==1
         assert list((workspace.root/'backups').glob('*.sqlite3'))

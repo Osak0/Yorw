@@ -1,3 +1,4 @@
+import {houseTitles} from '../shared/house-settings'
 import type { WorkspaceLayoutTab } from '../shared/status'
 
 export type WorkspaceModule = 'Storage' | 'Garden' | 'House'
@@ -64,7 +65,7 @@ export function restoreTabs(items: WorkspaceLayoutTab[], documents: Map<string, 
   const tabs: WorkspaceTab[] = []
   for (const item of items) {
     if(item.kind==='assistant'){tabs.push(makeTab('assistant',item.id,'研究助理'));continue}
-    if(item.kind==='settings'){tabs.push(makeTab('settings',item.id,({parsers:'文献解析与预览',chat:'聊天模型',models:'研究助理模型',mcp:'研究助理工具',web:'联网检索',retrieval:'检索',data:'数据与导出'} as Record<string,string>)[item.id]));continue}
+    if(item.kind==='settings'){tabs.push(makeTab('settings',item.id,houseTitles[item.id]));continue}
     if(item.kind==='topic-create'){tabs.push(topicCreateTab());continue}
     if(item.kind==='proposal'){tabs.push(makeTab('proposal',item.id,item.title||'修改方案'));continue}
     const garden = !STORAGE_KINDS.includes(item.kind)

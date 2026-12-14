@@ -24,7 +24,7 @@ class EventRecorder:
                                   for operation in operations[:20] if isinstance(operation,dict)],
                     'dependencies':[{'folder_id':dependency.get('folder_id')}
                                     for dependency in dependencies[:20] if isinstance(dependency,dict)]}
-        fields={'search_local':('query',),'read_local':('handle',),'find_relations':('kind','id','query'),
+        fields={'lookup_doi':('doi',),'search_papers':('query','year_from','year_to','limit'),'search_local':('query',),'read_local':('handle',),'find_relations':('kind','id','query'),
                 'browse_library':('folder_id','page','page_size','recursive'),
                 'search_library':('query','kind','page','page_size'),
                 'read_document':('id','start'),
@@ -48,7 +48,7 @@ class EventRecorder:
                              for item in (result.get('items') or [])[:10] if isinstance(item,dict)]}
         if name=='search_local':
             return {'mode':result.get('mode'), 'reason':result.get('reason'), 'count':len(result.get('items', []))}
-        if name in ('web_search','web_fetch'):
+        if name in ('web_search','web_fetch','lookup_doi','search_papers'):
             source = result.get('source') or {}
             return {'state':result.get('state'),'code':result.get('code'),'count':len(result.get('items',[])),
                     **{key:source[key] for key in ('citation','url','title','domain') if key in source}}
@@ -165,4 +165,3 @@ class EventRecorder:
         with self.db.write() as conn:
             cursor=conn.execute("UPDATE research_tasks SET status=?,error_code=?,updated_at=? WHERE id=? AND status='running'",('context_changed' if code=='CONTEXT_CHANGED' else 'failed',code,now(),tid))
             if cursor.rowcount:self.event(conn,sid,tid,'error',{'code':code})
-

@@ -37,3 +37,21 @@ test('approval shows exact escaped arguments, and only cited fetched sources hav
  expect(html).toContain('Verified web content')
  expect(html).not.toContain('Uncited content')
 })
+
+test('metadata approval never requests an Exa credential',async()=>{
+ const request=vi.fn(async()=>({ok:true}))
+ const webCredentials=vi.fn()
+ const bridge=new Research({request} as unknown as Backend,{webCredentials} as unknown as Providers)
+ await bridge.decideWeb({task_id:task,id:approval,approved:true,provider:'Crossref'})
+ expect(webCredentials).not.toHaveBeenCalled()
+ expect(request).toHaveBeenCalledWith('/v1/research/tasks/'+task+'/web/'+approval,'POST',{approved:true},undefined)
+})
+
+test('bibliography displays unknown fields and cannot masquerade as primary evidence',()=>{
+ const item={citation:'W10',kind:'metadata',doi:'10.1234/test',title:null,domain:'doi.org',accessed_at:'2020-01-01'}
+ const value={body_md:'Test [W10]',web_sources:[item]} as unknown as ResearchTask
+ const html=renderToStaticMarkup(<ResearchWebPanel task={value} onDecision={()=>{}}/>)
+ expect(html).toContain('非原文证据')
+ expect(html).toContain('作者未知')
+ expect(html).toContain('10.1234/test')
+})

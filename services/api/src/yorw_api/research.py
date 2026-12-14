@@ -284,6 +284,14 @@ def router(service):
     routes=APIRouter(prefix='/v1/research')
     from .web_research import WebSettings, WebDecision
 
+    @routes.get('/metadata/settings')
+    def metadata_settings():
+        return service.web.metadata_settings()
+
+    @routes.put('/metadata/settings')
+    def save_metadata(value:WebSettings):
+        return service.web.save_metadata(value)
+
     @routes.get('/web/settings')
     def web_settings():
         return service.web.settings()

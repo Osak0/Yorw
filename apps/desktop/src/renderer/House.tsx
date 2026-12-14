@@ -1,3 +1,6 @@
+import {MemorySemanticSettings} from './ResearchMemory'
+import './house.css'
+import {Appearance} from './design/Appearance'
 import {ContextHelp,useSuccessExpiry} from './WorkspaceUI'
 import {ModelProfiles} from './ModelProfiles'
 import {WebResearchSettings} from './WebResearch'
@@ -9,8 +12,26 @@ import type { ParserCapability, ParserSettings, ParserStatus, ProviderConfig, Pr
 import {WorkspacePanel} from './WorkspacePanel'
 import type {AiPreferences} from '../shared/status'
 
-export const houseTitles:Record<string,string> = {parsers:'文献解析与预览',chat:'聊天模型',models:'研究助理模型',mcp:'研究助理工具',web:'联网检索',retrieval:'检索',data:'数据与导出'}
-export const houseForms = new Map<string,{dirty:boolean;save:()=>Promise<boolean>}>()
+import {houseTitles} from '../shared/house-settings'
+import {ChevronRight} from 'lucide-react'
+export function HouseNav({onOpen}:{onOpen:(id:string)=>void}){
+  return <nav aria-label="工作区设置" className="house-home house-nav" onKeyDown={event=>{
+    const buttons=Array.from(event.currentTarget.querySelectorAll('button'))
+    const index=buttons.indexOf(event.target as HTMLButtonElement)
+    if(index<0||!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return
+    event.preventDefault()
+    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:index+(event.key==='ArrowUp'?-1:1)
+    buttons[(next+buttons.length)%buttons.length].focus()
+  }}>
+    <h2>工作区设置</h2>
+    <div className="house-entries">{Object.entries(houseTitles).map(([id,title])=>
+      <button type="button" key={id} onClick={()=>onOpen(id)}>
+        <SettingsIcon kind={id}/><strong>{title}</strong>{id==='mcp'&&<small>MCP</small>}<ChevronRight size={16} aria-hidden="true"/>
+      </button>)}</div>
+  </nav>
+}
+import {houseForms} from './house-forms'
+export {houseForms}
 function useHouseForm(id:string,dirty:boolean,save:()=>Promise<boolean>){
   useEffect(()=>{houseForms.set(id,{dirty,save});return()=>{houseForms.delete(id)}},[id,dirty,save])
 }
@@ -29,13 +50,16 @@ function ProviderForm({ kind, saved, onSaved }: { kind: ProviderKind; saved?: Pr
   const [notice, setNotice] = useState('')
   const [error, setError] = useState(false)
   useHouseForm(kind === 'chat' ? 'chat' : 'retrieval', url !== initialUrl || model !== initialModel || !!key || clearKey, async()=>!!(await run(false)))
+  const [connection,setConnection]=useState('连接待检测')
   const dirty = url !== saved?.base_url || model !== saved?.model || !!key || clearKey
   async function run(test: boolean):Promise<boolean> {
     setBusy(true); setNotice(test ? '正在测试连接…' : '正在保存…'); setError(false)
     try {
       if (test) {
+        setConnection('检测未通过')
         const result = await window.yorw.providers.test(kind)
         if (!result.ok) { setError(true); setNotice(messages[result.code] ?? '测试失败'); return false }
+        setConnection(result.value.ok?'连接正常':'检测未通过')
         setError(!result.value.ok)
         setNotice(messages[result.value.code] ?? '测试失败')
       } else {
@@ -45,7 +69,7 @@ function ProviderForm({ kind, saved, onSaved }: { kind: ProviderKind; saved?: Pr
         const result = await window.yorw.providers.save(request)
         request.key = ''
         if (!result.ok) { setError(true); setNotice(messages[result.code] ?? '保存失败，请重试'); return false }
-        onSaved(result.value); setUrl(result.value.base_url); setModel(result.value.model); setClearKey(false)
+        setConnection('连接待检测');onSaved(result.value); setUrl(result.value.base_url); setModel(result.value.model); setClearKey(false)
         setNotice('配置已保存，连接状态尚待测试'); return true
       }
     } catch { setError(true); setNotice('操作失败，请重试；密钥需重新输入') }
@@ -53,12 +77,13 @@ function ProviderForm({ kind, saved, onSaved }: { kind: ProviderKind; saved?: Pr
     return false
   }
   const hasKey = !!saved?.has_key
+  useSuccessExpiry(notice,()=>setNotice(''),notice==='配置已保存，连接状态尚待测试')
   const keyState = clearKey ? '保存后清除' : saved?.key_error ? '不可用' : hasKey ? '已保存' : '未保存'
   return <section className="provider" aria-label={kind === 'chat' ? '聊天模型配置' : '检索模型配置'}>
     <h2>{kind === 'chat' ? '配置聊天模型 API' : '配置检索模型 API'}</h2>
     <p className="provider-note">{kind === 'chat' ? '支持 DeepSeek、Kimi、GLM、Qwen 和兼容 Chat Completions 的服务。' : '支持智谱 embedding-3 和兼容 Embeddings 的服务。'}</p>
     <fieldset disabled={busy}>{kind === 'embedding' && <button type="button" className="provider-preset" onClick={() => { setUrl('https://open.bigmodel.cn/api/paas/v4'); setModel('embedding-3'); setKey(''); setClearKey(false); setNotice('已填入智谱预设，请核对并输入该服务的密钥后保存。') }}>使用智谱预设</button>}
-      <div className="provider-fields">
+      <p className="connection-state">{saved?"配置已保存":"尚未保存配置"} · {dirty?"需保存后检测":connection}</p><div className="provider-fields">
         <label>API Base URL<input value={url} onChange={e => { setUrl(e.target.value); setNotice('') }} placeholder="https://api.example.com/v1" /></label>
         <label>模型名<input value={model} onChange={e => { setModel(e.target.value); setNotice('') }} /></label>
       </div>
@@ -166,18 +191,28 @@ function ParserPanel({ active }: { active: boolean }) {
   </section>
 }
 
-export function House({active=true, page, onOpen}:{active?:boolean;page?:string;onOpen?:(id:string)=>void}) {
+export function House({active=true, page, onOpen}:{active?:boolean;page:string;onOpen?:(id:string)=>void}) {
   const [configs, setConfigs] = useState<ProviderConfig[] | null>(null)
   const [notice, setNotice] = useState('正在加载配置…')
   async function load() {
     try { const result = await window.yorw.providers.list(); if (result.ok) { setConfigs(result.value); setNotice('') } else setNotice(messages[result.code] ?? '加载失败') }
     catch { setNotice('加载失败，请重试') }
   }
-  useEffect(() => { void load() }, [])
-  if(!page)return <section className="house-home" aria-label="工作区设置"><header className="house-home-header"><h1>工作区设置</h1></header><div className="house-entries">{Object.entries(houseTitles).map(([id,title])=>{
-    const config=configs?.find(c=>c.kind===(id==='chat'?'chat':'embedding'))
-    const state=id==='mcp'?'本机服务':id==='models'?'多配置与能力检测':id==='parsers'?'基础解析已内置':id==='data'?'本机保存':config?config.model:configs?'尚未配置':'正在读取…'
-    return <button type="button" key={id} onClick={()=>onOpen?.(id)}><span className="house-entry-icon"><SettingsIcon kind={id}/></span><span className="house-entry-copy"><strong>{title}</strong><small>{id==='parsers'?'原件预览、可选组件与自动整理':id==='chat'?'聊天服务、密钥与连接测试':id==='mcp'?'文献读取、连接检测与授权':id==='models'?'研究与记忆模型、工具闭环检测':id==='web'?'Exa、逐次授权与连接检测':id==='retrieval'?'语义检索与 Embedding 服务':'数据位置、笔记与专题导出'}</small></span><span className="house-entry-status">{state}</span><span className="house-entry-chevron" aria-hidden="true">›</span></button>
-  })}</div></section>
-  return <div className="house-settings-page"><header className="house-settings-header"><h1>{houseTitles[page]}</h1></header>{page==='parsers'&&<><ParserPanel active={active}/><EnrichmentSettingsPanel/></>} {page==='retrieval'&&<AiSettings active={active}/>}{notice&&<p role="status">{notice}</p>}{configs&&(page==='chat'||page==='retrieval')&&<ProviderForm kind={page==='chat'?'chat':'embedding'} saved={configs.find(config=>config.kind===(page==='chat'?'chat':'embedding'))} onSaved={saved=>setConfigs(previous=>[...(previous??[]).filter(config=>config.kind!==saved.kind),saved])}/>} {page==='models'&&<ModelProfiles/>}{page==='mcp'&&<WorkspaceMcpPanel active={active}/>} {page==='web'&&<WebResearchSettings active={active}/> } {page==='data'&&<WorkspacePanel active={active}/>}</div>
+  const provider=page==='chat'||page==='retrieval'
+  useEffect(() => { if(provider)void load() }, [provider])
+  if(page==='appearance')return <section className="house-settings-page house-appearance" aria-label="外观与布局">
+    <header className="house-settings-header"><h1>外观与布局</h1></header>
+    <Appearance/>
+    <section className="house-guide"><h2>工作区布局</h2>
+      <p>拖动目录或侧栏边缘调整宽度，双击分隔线恢复默认宽度。</p>
+      <p>聚焦分隔线后，按 <kbd>←</kbd> <kbd>→</kbd> 微调，按 <kbd>Home</kbd> 或 <kbd>End</kbd> 调到最窄或最宽。</p>
+    </section>
+  </section>
+  if(page==='about')return <section className="house-settings-page"><h1>关于 Yorw</h1><h2>知栖 Yorw</h2>
+    <p>Windows 本地优先的科研阅读与知识工作区</p><p>Storage 积累材料，Garden 培育知识，House 管理本机服务与偏好。</p>
+    <p>数据位置与导出选项见「数据与导出」。模型和联网服务按各自的设置使用。</p></section>
+  if(page==='memory')return <section className="house-settings-page"><h1>研究记忆</h1>
+    <p>在 Garden 研究助理的「研究记忆」中查看依据、纠正或遗忘记录。</p>
+    {active&&<MemorySemanticSettings/>}</section>
+  return <div className="house-settings-page"><header className="house-settings-header"><h1>{houseTitles[page]}</h1></header>{page==='parsers'&&<><ParserPanel active={active}/><EnrichmentSettingsPanel/></>} {page==='retrieval'&&<AiSettings active={active}/>}{provider&&notice&&<p role="status">{notice}{!configs&&!notice.includes("加载配置")&&<button onClick={()=>void load()}>重试</button>}</p>}{configs&&(page==='chat'||page==='retrieval')&&<ProviderForm kind={page==='chat'?'chat':'embedding'} saved={configs.find(config=>config.kind===(page==='chat'?'chat':'embedding'))} onSaved={saved=>setConfigs(previous=>[...(previous??[]).filter(config=>config.kind!==saved.kind),saved])}/>} {page==='models'&&<ModelProfiles/>}{page==='mcp'&&<WorkspaceMcpPanel active={active} onManageWeb={()=>onOpen?.("web")}/>} {page==='web'&&<WebResearchSettings active={active}/> } {page==='data'&&<WorkspacePanel active={active}/>}</div>
 }

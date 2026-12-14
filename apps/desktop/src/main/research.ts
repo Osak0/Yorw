@@ -5,14 +5,14 @@ import type {Providers} from './providers'
 export class Research {
  constructor(private backend:Backend,private providers:Providers){}
  private id(value:string){if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))throw new Error('INVALID_INPUT');return value}
- async decideWeb(input:{task_id:string;id:string;approved:boolean}){
+ async decideWeb(input:{task_id:string;id:string;approved:boolean;provider?:'Exa'|'Crossref'}){
   if(!input||typeof input.approved!=='boolean')throw new Error('INVALID_INPUT')
   const path=`/v1/research/tasks/${this.id(input.task_id)}/web/${this.id(input.id)}`
-  const key=input.approved?await this.providers.webCredentials():undefined
+  const key=input.approved&&input.provider!=='Crossref'?await this.providers.webCredentials():undefined
   return this.backend.request(path,'POST',{approved:input.approved},key)
  }
  async webSource(input:{task_id:string;citation:string}){
-  if(!input||typeof input.citation!=='string'||!/^W[1-8]$/.test(input.citation))throw new Error('INVALID_INPUT')
+  if(!input||typeof input.citation!=='string'||!/^W(?:[1-9]|[1-7][0-9]|80)$/.test(input.citation))throw new Error('INVALID_INPUT')
   const value=await this.backend.request(`/v1/research/tasks/${this.id(input.task_id)}/web/source/${input.citation}`)
   const url=new URL(value.url)
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('INVALID_INPUT')

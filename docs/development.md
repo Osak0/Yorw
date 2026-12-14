@@ -354,3 +354,68 @@ services/api/.venv/Scripts/python.exe -m pytest services/api/tests/test_agent_op
 追加迁移 035 后重建冻结后端，并执行完整回归。test_memory_recall.py 覆盖关键词优先级、相似专题、外部授权及缓存隔离、忘记后历史回流、重启恢复。目录内 memory-metrics.json 记录自编问句的召回、无关引入、纠正优先与上下文占用。test_research_memory.py 继续核对预算不足、来源变化、SQLite 与导出、后台维护及旧库升级。
 
 隔离窗口运行 `--research-smoke`。保留本轮报告目录，再加 `--research-draft-resume-smoke` 单独重新启动，检查输入、附件、重新打开与无自动发送。只有已授权调用已有聊天模型时，才在新的隔离目录启用 `--model-profiles-smoke --live-memory`，使用三条自编记忆检查跨会话、纠正和遗忘。记忆 Embedding 保持关闭。
+
+## 7A–7F 综合回归
+
+从仓库根目录执行。先关闭使用本仓库冻结产物的开发进程，完成冻结构建后再运行 pytest，避免清理构建目录时跳过冻结用例。每轮新建报告目录，重启只复用对应专项的目录。窗口使用自编材料、回环服务和隔离配置，无需真实模型密钥。
+
+```powershell
+$base = Join-Path $PWD ('.cache/review-' + [guid]::NewGuid())
+$py = 'services/api/.venv/Scripts/python.exe'
+foreach ($task in 'typecheck','test','build','build:backend') {
+  pnpm run $task
+  if ($LASTEXITCODE) { throw $task }
+}
+& $py -m pytest services/api/tests -q "--basetemp=$base-tests" "--junitxml=$base-tests.xml"
+if ($LASTEXITCODE) { throw 'pytest' }
+foreach ($mode in 'stage3-local','stage3-hybrid') {
+  & $py scripts/evaluate-retrieval.py --mode $mode --report "$base-$mode.json"
+}
+function Invoke-YorwWindowCheck($group, [string[]]$options) {
+  pnpm --filter @yorw/desktop exec electron . --yorw-smoke --reader-smoke --frozen-backend @options "--report-dir=$base-$group"
+  if ($LASTEXITCODE) { throw $group }
+}
+& $py scripts/make-mvp-fixtures.py "$base-storage"
+New-Item -ItemType Directory "$base-research"
+& $py -c "import sys; sys.path[:0]=['services/api/tests','services/api/src']; from test_library import pdf_bytes; open(sys.argv[1],'wb').write(pdf_bytes())" "$base-research/fixture.pdf"
+Invoke-YorwWindowCheck house @('--theme-smoke','--house-smoke','--matrix-smoke')
+Invoke-YorwWindowCheck house @('--theme-smoke','--house-smoke','--theme-resume')
+Invoke-YorwWindowCheck storage @('--storage-layout-smoke')
+Invoke-YorwWindowCheck storage @('--storage-layout-smoke','--storage-layout-resume')
+Invoke-YorwWindowCheck selection @('--model-profiles-smoke','--selection-smoke','--garden-ui-smoke')
+Invoke-YorwWindowCheck research @('--research-smoke','--metadata-smoke')
+Invoke-YorwWindowCheck research @('--research-draft-resume-smoke')
+```
+
+- house 的 matrix.json 记录五页、两主题、五档窗口宽度的可见容器横向溢出检查。复核截图、菜单、焦点、表单和重启主题。系统主题由 Electron nativeTheme 驱动。
+- storage 的 storage-layout-smoke.json 记录长名称、拖动、折叠、PDF 画布、页码、滚动与笔记。storage-layout-resume.json 核对宽度与批量移动。125% 为页面缩放。
+- selection 的 selection.json、steps.json 检查附件草稿、主动发送、MCP、部分采纳与撤回。research 检查流式调整、来源导航、记忆、逐条拒绝、草稿和重启恢复。结果索引见 [7F](history/7f/README.md)。
+
+## 7E 书目服务回归
+
+综合回归包含 test_crossref.py 和 test_web_research.py。--metadata-smoke 仅拒绝测试查询，不访问真实书目服务。
+
+以下两个 --public 命令会发送固定的公开测试题，按需运行。使用新的输出目录，避免覆盖原始结果。后两个命令只读取本机回包，使用与产品相同的工具声明和隔离测试夹具。
+
+```powershell
+$run = Join-Path $PWD ('.cache/metadata-' + [guid]::NewGuid())
+New-Item -ItemType Directory $run
+$env:PYTHONPATH="$PWD/services/api/src"
+services/api/.venv/Scripts/python.exe services/api/benchmarks/metadata.py --public A --output "$run/A.jsonl"
+services/api/.venv/Scripts/python.exe services/api/benchmarks/metadata.py --public B --output "$run/B.jsonl"
+services/api/.venv/Scripts/python.exe services/api/benchmarks/metadata_replay.py $run "$run/metrics.json"
+services/api/.venv/Scripts/python.exe services/api/benchmarks/metadata_loop.py $run "$run/loop.json"
+```
+
+公开检索随时间变化。指标定义、未验证项与样本来源见 [7E 评测记录](history/7e-metadata.md)。
+
+### 7E 默认研究模型记录
+
+metadata_live.py 为独立研究评测，固定 deepseek-flash。每题两个模型轮次，公开工具回包取自 A.jsonl 与 B.jsonl。密钥由 Electron 安全存储解密后经进程私有 stdin 传入，不写入命令行、配置文件或报告。每次启动按输出目录 live 下的题号和组别跳过已建记录（含中断题）。本轮 90 个任务额度已用完，再次运行真实模型需另行授权。
+
+无需模型即可复核本轮结果。在仓库根目录执行以下命令，只读本机原始响应，评分文件不含回答正文。
+
+```powershell
+$env:PYTHONPATH="$PWD/services/api/src"
+services/api/.venv/Scripts/python.exe services/api/benchmarks/score_live.py .cache/7e .cache/7e/recheck.json
+```

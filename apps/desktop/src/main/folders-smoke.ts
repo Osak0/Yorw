@@ -17,7 +17,7 @@ export async function runFoldersSmoke(window:BrowserWindow,backend:Backend,folde
   if(btn('返回文献库'))btn('返回文献库').click()
   await wait(()=>document.querySelector('.directory-folder[title="Research"]'))
   if(document.querySelector('.directory-entry input')||document.querySelector('.directory-entry button'))throw new Error('ROW_CHROME')
-  if(document.querySelectorAll('.directory-toolbar button').length!==2||document.querySelector('.import-button'))throw new Error('DUPLICATE_IMPORT')
+  if(document.querySelectorAll('.directory-toolbar button').length!==3||!document.querySelector('.directory-toolbar [aria-label="更多目录操作"]')||document.querySelector('.import-button'))throw new Error('DUPLICATE_IMPORT')
   await wait(()=>!document.querySelector('.directory-file'))
   document.querySelector('.directory-folder[title="Research"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
   await wait(()=>document.querySelector('.directory-folder[title="Medical"]'))

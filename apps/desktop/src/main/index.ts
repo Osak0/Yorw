@@ -1,4 +1,5 @@
 import {shell} from 'electron'
+import {themeSmoke} from './theme-smoke'
 import {runCollaborationSmoke,resumeCollaborationSmoke} from './collaboration-smoke'
 import {Collaboration} from './collaboration'
 import {runNotebooksSmoke,resumeNotebooksSmoke} from './notebooks-smoke'
@@ -13,6 +14,7 @@ import {runHistoryLayoutSmoke} from './history-layout-smoke'
 import {runDocumentManagementSmoke} from './document-management-smoke'
 import {runMetadataReviewSmoke} from './metadata-review-smoke'
 import {runUiSmoke,captureUiContent} from './ui-smoke'
+import {runStorageLayoutSmoke} from './storage-layout-smoke'
 import {runFoldersSmoke} from './folders-smoke'
 import {runEnrichmentSmoke} from './enrichment-smoke'
 import {Enrichment} from './enrichment'
@@ -56,7 +58,7 @@ else app.whenReady().then(async () => {
     : app.isPackaged
     ? new Backend(join(process.resourcesPath, 'backend/yorw-api/yorw-api.exe'), [], process.resourcesPath, workspacePath)
     : new Backend(join(root, 'services/api/.venv/Scripts/python.exe'), ['-m', 'yorw_api'], join(root, 'services/api/src'), workspacePath)
-  const window = new BrowserWindow({ show: !process.argv.includes('--yorw-smoke'), width: 1200, height: 800, minWidth: 900, minHeight: 640, title: '知栖 Yorw', webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, offscreen: !!smokeProfile } })
+  const window = new BrowserWindow({ show: false, width: 1200, height: 800, minWidth: 900, minHeight: 640, title: '知栖 Yorw', webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, offscreen: !!smokeProfile } })
   if (readerSmoke) window.webContents.on('render-process-gone', (_event, details) => { void writeFile(join(smokeReport!, 'renderer-exit.json'), JSON.stringify(details)) })
   const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
   const allowed = (url: string) => devUrl ? url === devUrl || url === devUrl + '/' : url === pathToFileURL(join(__dirname, '../renderer/index.html')).href
@@ -183,6 +185,11 @@ else app.whenReady().then(async () => {
   const collaboration=new Collaboration(backend)
   for(const method of ['list','get','preview','decide','candidates','topics'] as const)ipcMain.handle(`collaboration:${method}`,providerAction(input=>collaboration[method](input)))
   const research=new Research(backend,providers)
+  ipcMain.handle('research:metadata-settings',providerAction(()=>backend.request('/v1/research/metadata/settings')))
+  ipcMain.handle('research:metadata-save',providerAction(input=>{
+    if(typeof input?.enabled!=='boolean'||!Number.isSafeInteger(input.version)||input.version<1)throw Error('INVALID_INPUT')
+    return backend.request('/v1/research/metadata/settings','PUT',{enabled:input.enabled,version:input.version})
+  }))
   ipcMain.handle('research:web-settings',providerAction(()=>providers.webSettings()))
   ipcMain.handle('research:web-save',providerAction(input=>providers.saveWeb(input)))
   ipcMain.handle('research:web-check',providerAction(async()=>backend.request('/v1/research/web/check','POST',{},await providers.webCredentials())))
@@ -215,7 +222,27 @@ else app.whenReady().then(async () => {
   window.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
   if (devUrl) await window.loadURL(devUrl)
   else await window.loadFile(join(__dirname, '../renderer/index.html'))
+  if (!process.argv.includes('--yorw-smoke')) window.show()
   await backend.start()
+  if(readerSmoke && process.argv.includes('--storage-layout-smoke')){
+    const resume=process.argv.includes('--storage-layout-resume')
+    try{await runStorageLayoutSmoke(window,backend,smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){
+      await writeFile(join(smokeReport!,resume?'storage-layout-resume-error.json':'storage-layout-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}))
+      if(!window.isDestroyed())await writeFile(join(smokeReport!,'storage-layout-error.png'),(await window.webContents.capturePage()).toPNG())
+      await backend.stop();app.exit(1)
+    }
+    return
+  }
+  if(readerSmoke && !app.isPackaged && process.argv.includes('--theme-smoke')){
+    try { await themeSmoke(window,backend,smokeReport!); await backend.stop(); app.exit(0) }
+    catch(error){
+      await writeFile(join(smokeReport!,'theme-error.txt'),String(error))
+      await writeFile(join(smokeReport!,'failed.png'),(await window.webContents.capturePage()).toPNG())
+      await backend.stop(); app.exit(1)
+    }
+    return
+  }
   if(readerSmoke && (process.argv.includes('--collaboration-smoke')||process.argv.includes('--collaboration-resume-smoke'))){
     const resume=process.argv.includes('--collaboration-resume-smoke')
     try{if(resume)await resumeCollaborationSmoke(window,backend,smokeReport!);else await runCollaborationSmoke(window,backend,providers,smokeReport!);await backend.stop();app.exit(0)}

@@ -127,6 +127,44 @@ test('save rejects malformed layouts and out-of-range sidebar widths', async () 
   })
 })
 
+test('Storage directory and reader sidebar widths persist per region with their own bounds', async () => {
+  await withDirectory(async directory => {
+    const store = new Layout(directory)
+    const value: WorkspaceLayout = {
+      ...layout,
+      sidebar: { mode: 'notes', width: 280 },
+      panes: { storageDirectory: 180, readerSidebar: 720 }
+    }
+    await store.save(value)
+    await expect(store.load()).resolves.toEqual({ layout: value })
+    await store.save({ ...value, sidebar: { mode: 'notes', width: 720 }, panes: { storageDirectory: 560, readerSidebar: 280 } })
+    await expect(store.load()).resolves.toEqual({
+      layout: { ...value, sidebar: { mode: 'notes', width: 720 }, panes: { storageDirectory: 560, readerSidebar: 280 } }
+    })
+    for (const panes of [
+      { storageDirectory: 179 }, { storageDirectory: 561 },
+      { readerSidebar: 279 }, { readerSidebar: 721 },
+      { storageDirectory: Number.NaN }, { readerSidebar: '380' }
+    ]) {
+      await expect(store.save({ ...value, panes })).rejects.toThrow('INVALID_LAYOUT')
+    }
+    await expect(store.save({ ...value, sidebar: { mode: 'notes', width: 279 } })).rejects.toThrow('INVALID_LAYOUT')
+    await expect(store.save({ ...value, sidebar: { mode: 'notes', width: 721 } })).rejects.toThrow('INVALID_LAYOUT')
+  })
+})
+
+test('legacy layouts without pane widths still load and saved layouts omit unknown pane regions', async () => {
+  await withDirectory(async directory => {
+    const store = new Layout(directory)
+    const legacy: WorkspaceLayout = { ...layout }
+    delete legacy.panes
+    await store.save(legacy)
+    await expect(store.load()).resolves.toEqual({ layout: legacy })
+    await store.save({ ...legacy, panes: { ...legacy.panes, futurePane: 300 } })
+    await expect(store.load()).resolves.toEqual({ layout: legacy })
+  })
+})
+
  test('House settings restore without document IDs or private fields',async()=>{
  await withDirectory(async directory=>{
  const store=new Layout(directory)
@@ -162,6 +200,16 @@ test('Garden create and manage tabs plus view and expansion state persist', asyn
   })
 })
 
+
+test('appearance restores as a settings tab and unknown settings remain blocked',async()=>{
+ await withDirectory(async directory=>{
+  const store=new Layout(directory)
+  const value:WorkspaceLayout={version:1,module:'House',tabs:[{kind:'settings',id:'appearance',title:'外观与布局'}],activeKey:'settings:appearance',storageKey:null,gardenKey:null}
+  await store.save(value)
+  expect((await store.load()).layout).toEqual(value)
+  await expect(store.save({...value,tabs:[{kind:'settings',id:'constructor'}],activeKey:'settings:constructor'})).rejects.toThrow('INVALID_LAYOUT')
+ })
+})
 
 test('research model settings restore without persisting credentials',async()=>{
  await withDirectory(async directory=>{

@@ -21,7 +21,7 @@ export function ResearchMemoryPanel({initialScope,topics,onClose}:{initialScope:
  </div>}</section></div>
 }
 
-function MemorySemanticSettings(){
+export function MemorySemanticSettings(){
  const [state,setState]=useState<MemorySemantic|null>(null)
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
