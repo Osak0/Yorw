@@ -1,6 +1,6 @@
 {
   "name": "@yorw/desktop",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Yorw local research workplace",
   "author": "Yorw contributors",
@@ -15,8 +15,12 @@
     "package:win": "electron-builder --win nsis --x64"
   },
   "dependencies": {
+    "katex": "0.16.22",
+    "lucide-react": "0.468.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "rehype-katex": "7.0.1",
+    "remark-math": "6.0.0"
   },
   "devDependencies": {
     "@codemirror/lang-markdown": "6.5.2",

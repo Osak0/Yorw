@@ -118,7 +118,8 @@ def test_one_submit_search_followup_draft_append_export_and_restart(frozen, tmp_
             doc = upload(pdf_bytes())
             for kind in ('chat', 'embedding'):
                 request('/v1/providers/' + kind, 'PUT', {'base_url': url, 'model': 'fixture', 'version': 0})
-            assert request('/v1/ai/preferences') == {'semantic_enabled': True, 'metadata_enabled': False, 'version': 1}
+            assert request('/v1/ai/preferences') == {'semantic_enabled': False, 'semantic_decided': False, 'metadata_enabled': False, 'version': 1}
+            request('/v1/ai/preferences','PUT',{'semantic_enabled': True, 'version': 1})
             search, _ = submit(request, 'search', doc, 'English evidence')
             assert search['result']['items'][0]['document_id'] == doc
             assert len(search['result']['items'][0]['snippet']) <= 220
@@ -145,7 +146,7 @@ def test_one_submit_search_followup_draft_append_export_and_restart(frozen, tmp_
             assert f"[S{len(accepted['revision']['sources'])+1}]" in merged['revision']['body_md']
             exported = request('/v1/exports', 'POST', {'note_ids': [note['id']], 'topic_ids': [tid]})
             assert request('/v1/exports/' + exported['task_id'] + '/file', binary=True).startswith(b'PK')
-            request('/v1/ai/preferences', 'PUT', {'semantic_enabled': False, 'version': 1})
+            request('/v1/ai/preferences', 'PUT', {'semantic_enabled': False, 'version': 2})
             assert not any('fixture-key' in json.dumps(body) for _, body in calls)
         count = len(calls)
         with running(frozen, workspace) as (request, _):

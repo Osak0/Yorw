@@ -44,7 +44,12 @@ export async function runAiWorkflowSmoke(window:BrowserWindow,backend:Backend,pr
  const save=dialog.showSaveDialog,open=dialog.showOpenDialog
  try{
   const url=`http://127.0.0.1:${(server.address() as {port:number}).port}`
+    await backend.request('/v1/ai/preferences','PUT',{...await backend.request('/v1/ai/preferences'),semantic_enabled:true})
   for(const kind of ['chat','embedding'] as const){const old=(await providers.list()).find(c=>c.kind===kind);await providers.save({kind,version:old?.version??0,base_url:url,model:'local-workflow-fixture',key:`${kind}-workflow-key`})}
+  const generationId=randomUUID()
+  await providers.profileSave({id:generationId,name:'Workflow generation fixture',provider:'compatible',base_url:url,model:'local-workflow-fixture',key:'chat-workflow-key',version:0})
+  const {defaults}=await providers.profileList()
+  await providers.profileDefaults({...defaults,generation_id:generationId})
   const doc=(await backend.request('/v1/documents')).items[0]
   window.setContentSize(1440,1024)
   await ui(window,`document.querySelector('.search-toggle').click();await wait(()=>document.querySelector('[aria-label="文献内检索"]'));input('[aria-label="文献内检索"]','English evidence');await wait(()=>!button('搜索').disabled);button('搜索').click();await wait(()=>document.querySelectorAll('.search-hit').length>0)`)

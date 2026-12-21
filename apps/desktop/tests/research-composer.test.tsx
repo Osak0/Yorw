@@ -5,7 +5,12 @@ import {ResearchComposer} from '../src/renderer/ResearchComposer'
 
 test('shared composer exposes multiline editing, scope controls and expansion',()=>{
  const html=renderToStaticMarkup(<ResearchComposer value={'第一段\n第二段'} onChange={()=>{}} onSend={()=>{}} label="研究问题" placeholder="输入" controls={<select aria-label="范围"><option>工作区</option></select>}/> )
- expect(html).toContain('rows="3"');expect(html).toContain('第一段\n第二段');expect(html).toContain('maxLength="4000"');expect(html).toContain('展开输入');expect(html).toContain('aria-label="范围"')
+ expect(html).toContain('rows="3"');expect(html).toContain('第一段\n第二段');expect(html).toContain('maxLength="4000"');expect(html).not.toContain('展开输入');expect(html).toContain('aria-label="范围"')
+})
+test('empty home input has no expansion control before measurement',()=>{
+ const html=renderToStaticMarkup(<ResearchComposer value="" onChange={()=>{}} onSend={()=>{}} onOpenChat={()=>{}} label="首页研究问题" placeholder="输入"/>)
+ expect(html).not.toContain('在研究助理中继续编辑')
+ expect(html).not.toContain('展开输入')
 })
 test('empty and busy drafts cannot submit and length appears only near limit',()=>{
  const render=(value:string,disabled=false)=>renderToStaticMarkup(<ResearchComposer value={value} disabled={disabled} onChange={()=>{}} onSend={()=>{}} label="问题" placeholder="输入"/>)

@@ -33,7 +33,7 @@ export function DocumentTool({ document, tool, onOpenDocument, onCollapse, onEdi
       {tool === 'enrichment' && <EnrichmentPanel id={document.id} onNavigate={onNavigate} onChanged={()=>{}} />}
       {tool === 'notes' && <NotesPanel documentId={document.id} />}
       {tool === 'search' && <SearchPanel showHistory documentId={document.id} onNavigate={onNavigate} />}
-      {tool === 'chat' && <ChatPanel searchHost={chatSearchHost} documentId={document.id} onNavigate={onNavigate} onNote={id => { void notebookFor(document.id).importSaved(id).then(onShowNotes).catch(() => window.alert('笔记已保存，加载失败；请重新打开文献。')) }} />}
+      {tool === 'chat' && <ChatPanel searchHost={chatSearchHost} documentId={document.id} title={document.title||document.original_name} onNavigate={onNavigate} onNote={id => { void notebookFor(document.id).importSaved(id).then(onShowNotes).catch(() => window.alert('笔记已保存，加载失败；请重新打开文献。')) }} />}
       {tool === 'resource' && <DocumentResourceView key={document.id} document={document} onEditMetadata={onEditMetadata} onOpenNotes={onShowNotes} onOpenSearch={onOpenSearch} onOpenChat={onOpenChat} onOpenTopic={onOpenTopic} onNavigate={onNavigate} />}
     </div>
   </div>

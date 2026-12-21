@@ -11,9 +11,10 @@ export class Chat {
   async ask(input: ChatInput) {
     if(!input || typeof input.question !== 'string' || !input.question.trim() || input.question.length>4000 || !Array.isArray(input.segment_ids) || !input.segment_ids.length || input.segment_ids.length>8 || !Number.isSafeInteger(input.config_version)) throw new Error('INVALID_INPUT')
     const identity=id(input.document_id), segments=input.segment_ids.map(id)
-    const credentials=await this.providers.chatCredentials()
-    if(!credentials.version) throw new Error('CONFIG_MISSING')
-    if(credentials.version!==input.config_version) throw new Error('CONFIG_CHANGED')
-    return this.backend.request(`/v1/documents/${identity}/chat`,'POST',{question:input.question.trim(),segment_ids:segments,config_version:credentials.version},credentials.key)
+    const {profile_id,config_version,key}=await this.providers.researchCredentials()
+    if(config_version!==input.config_version) throw new Error('CONFIG_CHANGED')
+    return this.backend.request(`/v1/documents/${identity}/chat`,'POST',
+      {question:input.question.trim(),segment_ids:segments,config_version},undefined,
+      {chat:{profile_id,version:config_version,key},embedding:{version:0,key:''}})
   }
 }

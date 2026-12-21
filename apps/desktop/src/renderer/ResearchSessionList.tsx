@@ -93,11 +93,15 @@ export function ResearchSessionList({sessions,selected,archived,onOpen,onRename,
   useEffect(()=>{if(renamingPartition)partitionInput.current?.focus()},[renamingPartition])
   useEffect(()=>{setMenu(null);setMoveMenu(false)},[selected])
 
+  const [search,setSearch]=useState('')
+  const query=search.trim().toLocaleLowerCase()
   const visible=sessions
+    .filter(session=>session.title.toLocaleLowerCase().includes(query))
     .filter(session=>archived||!session.archived)
     .filter(session=>!entered||session.partition===entered)
   const groups=useMemo(()=>{
     const base=groupSessions(visible)
+    if(query)return base
     if(entered){
       if(base.length) return base
       return partitionNames.includes(entered)?[[entered,[]] as [string,ResearchSession[]]]:[]
@@ -105,7 +109,7 @@ export function ResearchSessionList({sessions,selected,archived,onOpen,onRename,
     const seen=new Set(base.map(([name])=>name))
     const extras=partitionNames.filter(name=>!seen.has(name)).map(name=>[name,[]] as [string,ResearchSession[]])
     return [...base,...extras].sort(orderPartitions)
-  },[visible,partitionNames,entered])
+  },[visible,partitionNames,entered,query])
 
   function dismiss() {
     setMenu(null);setMoveMenu(false);setNewPartition('')
@@ -130,7 +134,7 @@ export function ResearchSessionList({sessions,selected,archived,onOpen,onRename,
     await onPartition(session,partition)
   }
   function isOpen(partition: string) {
-    return !collapsed.includes(partition)
+    return !!query||!collapsed.includes(partition)
   }
   function toggle(partition: string) {
     setCollapsed(names=>names.includes(partition)?names.filter(name=>name!==partition):[...names,partition])
@@ -212,7 +216,7 @@ export function ResearchSessionList({sessions,selected,archived,onOpen,onRename,
             <input ref={input} aria-label="会话名称" value={draft} maxLength={80} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();setRenaming(null)}}}/>
           </form>
         : <button className="research-session-open" aria-current={selected===session.id?'page':undefined} onClick={()=>onOpen(session)}>
-            <strong>{session.title}</strong>
+            <strong title={session.title}>{session.title}</strong>
             <small>{session.archived?'已归档 · ':''}{new Date(session.updated_at).toLocaleString()}</small>
           </button>}
       <button className="research-session-more" aria-label={`管理会话 ${session.title}`} aria-haspopup="menu" aria-expanded={menu?.kind==='session'&&menu.session.id===session.id} onClick={event=>{event.stopPropagation();const rect=event.currentTarget.getBoundingClientRect();showSessionMenu(session,rect.right-8,rect.bottom+4)}}>···</button>
@@ -265,6 +269,7 @@ export function ResearchSessionList({sessions,selected,archived,onOpen,onRename,
   }
 
   return <div className="research-session-manager">
+    <input type="search" aria-label="搜索会话" placeholder="搜索会话标题" value={search} onChange={e=>setSearch(e.target.value)}/>
     <div className="research-partition-toolbar">
       <button ref={createButton} className="research-partition-create" onClick={startCreate}>新建分区</button>
       <button type="button" className="research-partition-help-button" aria-expanded={helpOpen} onClick={()=>setHelpOpen(!helpOpen)}>分区说明</button>
@@ -285,8 +290,8 @@ export function ResearchSessionList({sessions,selected,archived,onOpen,onRename,
       <span>/ {entered}</span>
     </div>}
     <div className="research-session-list">
-      {!groups.length&&<p className="research-session-empty">{entered?'此分区还没有会话。':archived?'没有会话。':'没有会话，先提出一个研究问题。'}</p>}
-      {entered
+      {!groups.length&&<p className="research-session-empty">{query?'没有匹配的会话。':entered?'此分区还没有会话。':archived?'没有会话。':'没有会话，先提出一个研究问题。'}</p>}
+      {entered&&groups.length>0
         ? <div className="research-partition-items is-entered">
             {(groups[0]?.[1]??[]).length
               ? groups[0][1].map(sessionRow)

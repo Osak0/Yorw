@@ -117,6 +117,20 @@ test('corrupt or structurally invalid layouts report invalid instead of loading'
   })
 })
 
+test('upgrading the old chat settings tab preserves the rest of the workspace', async () => {
+  await withDirectory(async directory => {
+    const store = new Layout(directory)
+    const oldChat = { kind: 'settings', id: 'chat', title: '聊天模型' } as const
+    const models = { kind: 'settings', id: 'models', title: '研究助理模型' } as const
+    const expected = { ...layout, module: 'House', activeKey: 'settings:models', tabs: [...layout.tabs, models] }
+    for (const settings of [[oldChat], [oldChat, models]]) {
+      await writeFile(join(directory, 'workspace-layout.json'),
+        JSON.stringify({ ...expected, activeKey: 'settings:chat', tabs: [...layout.tabs, ...settings] }))
+      await expect(store.load()).resolves.toEqual({ layout: expected })
+    }
+  })
+})
+
 test('save rejects malformed layouts and out-of-range sidebar widths', async () => {
   await withDirectory(async directory => {
     const store = new Layout(directory)
@@ -124,6 +138,44 @@ test('save rejects malformed layouts and out-of-range sidebar widths', async () 
     await expect(store.save({ ...layout, tabs: [layout.tabs[0], layout.tabs[0]] })).rejects.toThrow('INVALID_LAYOUT')
     await expect(store.save({ ...layout, sidebar: { mode: 'notes', width: 900 } })).rejects.toThrow('INVALID_LAYOUT')
     await expect(store.save({ ...layout, tabs: [{ kind: 'document', id: '../outside' }] })).rejects.toThrow('INVALID_LAYOUT')
+  })
+})
+
+test('Storage directory and reader sidebar widths persist per region with their own bounds', async () => {
+  await withDirectory(async directory => {
+    const store = new Layout(directory)
+    const value: WorkspaceLayout = {
+      ...layout,
+      sidebar: { mode: 'notes', width: 280 },
+      panes: { storageDirectory: 180, readerSidebar: 720 }
+    }
+    await store.save(value)
+    await expect(store.load()).resolves.toEqual({ layout: value })
+    await store.save({ ...value, sidebar: { mode: 'notes', width: 720 }, panes: { storageDirectory: 560, readerSidebar: 280 } })
+    await expect(store.load()).resolves.toEqual({
+      layout: { ...value, sidebar: { mode: 'notes', width: 720 }, panes: { storageDirectory: 560, readerSidebar: 280 } }
+    })
+    for (const panes of [
+      { storageDirectory: 179 }, { storageDirectory: 561 },
+      { readerSidebar: 279 }, { readerSidebar: 721 },
+      { storageDirectory: Number.NaN }, { readerSidebar: '380' }
+    ]) {
+      await expect(store.save({ ...value, panes })).rejects.toThrow('INVALID_LAYOUT')
+    }
+    await expect(store.save({ ...value, sidebar: { mode: 'notes', width: 279 } })).rejects.toThrow('INVALID_LAYOUT')
+    await expect(store.save({ ...value, sidebar: { mode: 'notes', width: 721 } })).rejects.toThrow('INVALID_LAYOUT')
+  })
+})
+
+test('legacy layouts without pane widths still load and saved layouts omit unknown pane regions', async () => {
+  await withDirectory(async directory => {
+    const store = new Layout(directory)
+    const legacy: WorkspaceLayout = { ...layout }
+    delete legacy.panes
+    await store.save(legacy)
+    await expect(store.load()).resolves.toEqual({ layout: legacy })
+    await store.save({ ...legacy, panes: { ...legacy.panes, futurePane: 300 } })
+    await expect(store.load()).resolves.toEqual({ layout: legacy })
   })
 })
 
@@ -162,6 +214,16 @@ test('Garden create and manage tabs plus view and expansion state persist', asyn
   })
 })
 
+
+test('appearance restores as a settings tab and unknown settings remain blocked',async()=>{
+ await withDirectory(async directory=>{
+  const store=new Layout(directory)
+  const value:WorkspaceLayout={version:1,module:'House',tabs:[{kind:'settings',id:'appearance',title:'外观与布局'}],activeKey:'settings:appearance',storageKey:null,gardenKey:null}
+  await store.save(value)
+  expect((await store.load()).layout).toEqual(value)
+  await expect(store.save({...value,tabs:[{kind:'settings',id:'constructor'}],activeKey:'settings:constructor'})).rejects.toThrow('INVALID_LAYOUT')
+ })
+})
 
 test('research model settings restore without persisting credentials',async()=>{
  await withDirectory(async directory=>{

@@ -4,7 +4,7 @@ import type { Backend } from '../src/main/backend'
 import type { Providers } from '../src/main/providers'
 
 test('local retrieval never reads model credentials; semantic keys only enter private HTTP header', async () => {
-  const request = vi.fn(async () => ({items:[]}))
+  const request = vi.fn(async () => ({items:[],semantic_decided:true,semantic_enabled:true}))
   const embeddingCredentials = vi.fn(async () => ({version:3,key:'private-test-key'}))
   const search = new Search({request} as unknown as Backend,{embeddingCredentials} as unknown as Providers)
   const id = '12345678-1234-1234-1234-123456789abc'

@@ -5,6 +5,7 @@ Every model here is a local script; no external service or user material is used
 import json
 from uuid import uuid4
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 
 from test_library import library
@@ -57,10 +58,10 @@ def test_correctable_argument_error_is_fed_back_then_corrected(library):
         assert records[1]['summary']['id'] == document
         assert task['usage']['corrections'] == 1
         assert task['usage']['tool_calls'] == 2
-        assert library.db.version == 31
+        assert library.db.version == 40
         assert library.rows('SELECT count(*) AS n FROM research_tool_calls')[0]['n'] == 2
         feedback = next(message for message in seen[1] if message['role'] == 'tool')
-        assert feedback['tool_call_id'] == 'bad' and json.loads(feedback['content'])['correctable'] is True
+        assert feedback['tool_call_id'] == 'bad' and decode_tool_result(feedback['content'])['correctable'] is True
         event = next(item for item in service.events(started['session_id'], 0)['items'] if item['kind'] == 'tool')
         assert set(event['data']) == {'name', 'call_id', 'status', 'error', 'correctable'}
     finally:

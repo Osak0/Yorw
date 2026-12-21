@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 HTTP_SHUTDOWN_GRACE_SECONDS = 2
 
 
-def create_app(token: str, database: Database) -> FastAPI:
+def create_app(token: str, database: Database, port: int = 0) -> FastAPI:
     from .parsers import ParserService, router as parsers_router
     parser_service = ParserService(database)
     from .library import Library, router as library_router
@@ -40,13 +40,19 @@ def create_app(token: str, database: Database) -> FastAPI:
     from .research import Research, router as research_router
     from .research_memory import ResearchMemory, router as memory_router
     memory = ResearchMemory(library)
-    research = Research(library, memory=memory)
+    research = Research(library, memory=memory, legacy_chat=chat)
+    from .mcp_integration import WorkspaceMCP
+    import asyncio
+    research.mcp = WorkspaceMCP(token, port)
     @asynccontextmanager
     async def lifespan(app):
         try:
-            yield
+            async with research.mcp.lifespan():
+                try:
+                    yield
+                finally:
+                    await asyncio.to_thread(research.close)
         finally:
-            research.close()
             memory.close()
             enrichments.close()
             workflows.close()
@@ -57,6 +63,8 @@ def create_app(token: str, database: Database) -> FastAPI:
             library.close()
             database.close()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    app.mount("/internal/mcp", research.mcp)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, error):
@@ -134,7 +142,7 @@ def main():
     sock.bind(("127.0.0.1", 0))
     # A stalled PDF reader may leave a response open forever. Bound HTTP draining
     # before lifespan cleanup; Electron retains its independent 3-second kill fallback.
-    server = uvicorn.Server(uvicorn.Config(create_app(token, database), log_level="warning", access_log=False,
+    server = uvicorn.Server(uvicorn.Config(create_app(token, database, sock.getsockname()[1]), log_level="warning", access_log=False,
                                          timeout_graceful_shutdown=HTTP_SHUTDOWN_GRACE_SECONDS))
 
     def watch_parent():

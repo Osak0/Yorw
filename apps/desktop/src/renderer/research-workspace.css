@@ -1,0 +1,60 @@
+
+.research-workspace:not(.history-collapsed) {
+  grid-template-columns: var(--research-history-width) 12px minmax(0,1fr);
+  border: 0;
+}
+.research-workspace .research-history { background: var(--sidebar); gap: 8px; padding: 10px }
+.research-history .research-history-toolbar { flex-wrap: nowrap }
+.research-history-toolbar button, .answer-actions button, .research-toolbar button.ghost,
+.shared-composer .composer-toolbar button:not(.attach-chips button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.research-history-toolbar button:first-child { font-weight: 600; color: var(--ink); flex: 1 }
+.research-history .research-session-manager { flex:1; overflow:auto }
+.research-session-manager > input[type=search] { width:100%; margin:0; padding:7px 10px; font-size:13px }
+.research-session-row .research-session-open { min-width:0; flex:1; text-align:left }
+.research-session-open :is(strong,small) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.research-session-open small { font-size:12px; color:var(--muted); margin-top:3px }
+.research-session-row.current .research-session-open strong { color:var(--accent) }
+.research-conversation .research-toolbar { padding:8px 16px; gap:10px }
+.research-toolbar strong { order:-1; min-width:0; font-size:16px }
+.research-toolbar > button { background:transparent; border-color:transparent; color:var(--muted) }
+.research-toolbar > button:hover { background:var(--hover) }
+.research-conversation .research-turn { max-width: 760px; margin:auto; padding:16px 0 28px; border:0 }
+.research-turn .research-question { width:fit-content; max-width:88%; margin:0 0 16px auto; padding:10px 16px }
+.research-turn .markdown-preview { font-size:16px; line-height:1.78; overflow-wrap:anywhere }
+.research-turn .markdown-preview :is(pre,table,.katex-display) { max-width:100%; overflow:auto }
+.research-turn .markdown-preview table { display:block; width:fit-content }
+.research-turn .markdown-preview pre { background:var(--sidebar); border-radius:6px; padding:12px 16px }
+.research-turn .inline-citation { display:inline; min-height:0; background:transparent; color:var(--accent); padding:0 2px; font-size:13px; border:0 }
+.research-turn .inline-citation:hover { text-decoration:underline }
+.research-turn .research-sources { display:block }
+.research-turn .research-sources button { display:block; margin-top:6px }
+.research-turn :is(.research-activity,.research-sources,.research-web) summary { cursor:pointer; font-size:13px; color:var(--muted) }
+.research-activity > div { padding:6px 12px; border-left:2px solid var(--line); font-size:13px; color:var(--muted) }
+.research-activity code { color:var(--ink) }
+.research-turn .reply-references { display:flex; flex-direction:column; gap:2px }
+.research-turn button.reply-reference { display:flex; align-items:center; gap:10px; padding:6px 8px; background:transparent; border:none; width:100%; max-width:100% }
+.research-turn button.reply-reference:hover { background:var(--hover) }
+.reply-reference :is(strong,span) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.reply-reference small { flex:none }
+.reply-reference .reply-reference-open { margin-left:auto }
+.research-turn .proposal-summary { border:1px solid var(--line); border-left:3px solid var(--accent); padding:16px; background:var(--sidebar) }
+.answer-actions { display:flex; gap:4px; align-items:center; margin-top:8px }
+.answer-actions button { width:32px; height:32px; padding:0 }
+.research-conversation .shared-composer {
+  width:calc(100% - 32px); max-width:784px; margin:0 auto 12px; padding:10px 12px;
+  border:1px solid var(--control-line); border-radius:12px; background:var(--surface);
+}
+.app-main .shared-composer textarea:focus { border-color:var(--accent); outline:1px solid var(--accent); outline-offset:0 }
+.app-main .shared-composer textarea { width:100%; min-height:74px; background:var(--surface); border:1px solid var(--control-line); border-radius:6px; padding:8px 10px; margin:0; line-height:1.65 }
+.app-main .shared-composer .composer-toolbar { gap:6px; justify-content:flex-start }
+.app-main .shared-composer .composer-toolbar > label select { max-width:min(17vw,154px); font-size:13px; padding:4px }
+.shared-composer .composer-toolbar > button:not(.primary), .shared-composer .composer-toolbar select { border:0; background:var(--sidebar); color:var(--ink) }
+.shared-composer .composer-toolbar > button.primary { width:36px; border-radius:50%; padding:0; margin-left:auto }
+.shared-composer .composer-toolbar > button:disabled { opacity:.55 }
+.garden-workspace .garden-content > .topic-overview { min-height:0; overflow:auto; max-width:880px; flex:1 }
+.topic-overview section h3 { display:flex; align-items:center; gap:8px; font-size:16px }
+.topic-overview h3 svg { color:var(--muted) }
+.topic-overview section header button:not(.primary) { border-color:transparent; background:transparent; color:var(--accent) }
+.topic-overview section header button:hover { background:var(--hover) }

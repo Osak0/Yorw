@@ -63,6 +63,7 @@ def test_keyword_vector_generation_and_restart(frozen,tmp_path):
             assert result['mode']=='keyword' and result['items'][0]['document_id']==identity
             assert all(item['document_id']!=other for item in result['items'])
             request('/v1/providers/embedding','PUT',{'base_url':provider,'model':'fixture','version':0})
+            request('/v1/ai/preferences','PUT',{'semantic_enabled':True,'version':1})
             task=request(f'/v1/documents/{identity}/index','POST',{'semantic':True,'config_version':1},'fixture-key')
             for _ in range(100):
                 task=request('/v1/tasks/'+task['id'])

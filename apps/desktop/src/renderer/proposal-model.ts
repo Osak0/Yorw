@@ -10,6 +10,7 @@ export const proposalStatus: Record<string, string> = {
 export const proposalErrors: Record<string, string> = {
   PROPOSAL_STALE: '资料、范围或研究背景已变化，此方案需要重新预览。',
   PROPOSAL_CONFLICT: '方案状态已变化，请重新载入。',
+  MATERIAL_CHANGED: '文献版本已变化，请重新读取后再预览。',
   SOURCE_UNAVAILABLE: '来源已失效，请重新核对资料后生成。',
   UNDO_CONFLICT: '成果已有后续修改，整组撤回已停止，修改已保留。',
   UNDO_DEPENDENCY: '成果已被其他资料引用，不能直接删除。',

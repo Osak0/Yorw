@@ -1,0 +1,106 @@
+[
+  {
+    "doi": "10.3115/v1/d14-1162",
+    "title": "GloVe: Global Vectors for Word Representation",
+    "year": 2014,
+    "authors": [
+      "Jeffrey Pennington",
+      "Richard Socher",
+      "Christopher Manning"
+    ],
+    "venue": "Proceedings of the 2014 Conference on Empirical Methods in Natural Language Processing (EMNLP)",
+    "truth": "https://aclanthology.org/D14-1162/"
+  },
+  {
+    "doi": "10.18653/v1/d19-1410",
+    "title": "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks",
+    "year": 2019,
+    "authors": [
+      "Nils Reimers",
+      "Iryna Gurevych"
+    ],
+    "venue": "Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)",
+    "truth": "https://aclanthology.org/D19-1410/"
+  },
+  {
+    "doi": "10.18653/v1/n18-1202",
+    "title": "Deep Contextualized Word Representations",
+    "year": 2018,
+    "authors": [
+      "Matthew E. Peters",
+      "Mark Neumann",
+      "Mohit Iyyer",
+      "Matt Gardner",
+      "Christopher Clark",
+      "Kenton Lee",
+      "Luke Zettlemoyer"
+    ],
+    "venue": "Proceedings of the 2018 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long Papers)",
+    "truth": "https://aclanthology.org/N18-1202/"
+  },
+  {
+    "doi": "10.18653/v1/n19-1423",
+    "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+    "year": 2019,
+    "authors": [
+      "Jacob Devlin",
+      "Ming-Wei Chang",
+      "Kenton Lee",
+      "Kristina Toutanova"
+    ],
+    "venue": "Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers)",
+    "truth": "https://aclanthology.org/N19-1423/"
+  },
+  {
+    "doi": "10.3115/1073083.1073135",
+    "title": "Bleu: a Method for Automatic Evaluation of Machine Translation",
+    "year": 2002,
+    "authors": [
+      "Kishore Papineni",
+      "Salim Roukos",
+      "Todd Ward",
+      "Wei-Jing Zhu"
+    ],
+    "venue": "Proceedings of the 40th Annual Meeting of the Association for Computational Linguistics",
+    "truth": "https://aclanthology.org/P02-1040/"
+  },
+  {
+    "doi": "10.18653/v1/p16-1162",
+    "title": "Neural Machine Translation of Rare Words with Subword Units",
+    "year": 2016,
+    "authors": [
+      "Rico Sennrich",
+      "Barry Haddow",
+      "Alexandra Birch"
+    ],
+    "venue": "Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    "truth": "https://aclanthology.org/P16-1162/"
+  },
+  {
+    "doi": "10.18653/v1/p18-1001",
+    "title": "Probabilistic FastText for Multi-Sense Word Embeddings",
+    "year": 2018,
+    "authors": [
+      "Ben Athiwaratkun",
+      "Andrew Wilson",
+      "Anima Anandkumar"
+    ],
+    "venue": "Proceedings of the 56th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    "truth": "https://aclanthology.org/P18-1001/"
+  },
+  {
+    "doi": "10.18653/v1/p19-1285",
+    "title": "Transformer-XL: Attentive Language Models beyond a Fixed-Length Context",
+    "year": 2019,
+    "authors": [
+      "Zihang Dai",
+      "Zhilin Yang",
+      "Yiming Yang",
+      "Jaime Carbonell",
+      "Quoc Le",
+      "Ruslan Salakhutdinov"
+    ],
+    "venue": "Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics",
+    "truth": "https://aclanthology.org/P19-1285/"
+  }
+]

@@ -1,3 +1,6 @@
+import './design/theme'
+import {Appearance, Icon} from './design/Appearance'
+import {MoreActions} from './WorkspaceUI'
 import {scopeDrafts,dirtyScope,dirtyScopeIds} from './note-scope-state'
 import {ResearchAssistant} from './ResearchAssistant'
 import {ProposalDetail} from './ProposalDetail'
@@ -6,19 +9,24 @@ import {SourceNavigationContext} from './source-navigation'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { DesktopBridge, AppStatus, DocumentRecord, ReaderTarget, Topic, WorkspaceLayout } from '../shared/status'
+import { PANE_SPECS } from '../shared/panes'
 import './style.css'
 import './workspace-ui.css'
 import './workspace-refinement.css'
 import { Garden, type GardenPage } from './Garden'
 import { collectAncestors, defaultExpanded } from './garden-tree'
 import { gardenBook, hasUnsavedGarden, unsavedReviewTopicIds, unsavedTopicIds, wikiDirty } from './garden-book'
-import { House, houseTitles, houseForms } from './House'
+import {houseTitles} from '../shared/house-settings'
+import { HouseNav, House, houseForms } from './House'
 import { clearMetadataDraft, hasMetadataDraft, hasAnyMetadataDraft, saveMetadataDraft, isMetadataSaving } from './MetadataEditor'
 import { Storage } from './Storage'
 import { documentHasUnsavedNotes, hasUnsavedNotes, notebookFor, unsavedDocumentIds } from './notebook'
 import { sessionStore } from './session-state'
 import { addWorkspaceTab, CREATE_TOPIC_TAB_ID, documentTab, gardenToolTab, isStorageTab, moduleForTab, nextActiveKeyAfterClose, restoreTabs, tabKindLabel, toolTab, topicCreateTab, topicManageTab, topicTab, type GardenTool, type StorageTool, type WorkspaceTab } from './workspace-tabs'
 declare global { interface Window { yorw: DesktopBridge } }
+import './design/tokens.css'
+import './research-workspace.css'
+
 type Module = 'Storage' | 'Garden' | 'House'
 type CloseChoice = 'save' | 'discard' | 'cancel'
 const MODULES: Module[] = ['Storage', 'Garden', 'House']
@@ -38,6 +46,7 @@ function App() {
   const [layoutRevision, setLayoutRevision] = useState(0)
   const [directoryCollapsed, setDirectoryCollapsed] = useState(false)
   const [storageDirectoryCollapsed, setStorageDirectoryCollapsed] = useState(false)
+  const [storageDirectoryWidth, setStorageDirectoryWidth] = useState<number>(PANE_SPECS.storageDirectory.defaultWidth)
   const [gardenView, setGardenView] = useState<'tree' | 'paths'>('tree')
   const [gardenExpanded, setGardenExpanded] = useState<string[] | null>(null)
   const [pendingJump, setPendingJump] = useState<({ documentId: string; sequence: number } & ReaderTarget) | null>(null)
@@ -113,7 +122,7 @@ function App() {
         if(catalog.ok)for(const note of catalog.value.items)topicTitles.set(note.id,note.title)
         const { tabs: restoredTabs, skipped } = restoreTabs(layout.tabs, documentTitles, topicTitles)
         if (skipped) setLayoutNotice(`有 ${skipped} 个已打开页面已不存在，已跳过。`)
-        const normalizeKey = (key: string | null) => key?.replace(/^resource:/, 'metadata:') ?? null
+        const normalizeKey = (key: string | null) => key?.replace(/^resource:/, 'metadata:')??null
         layout.activeKey = normalizeKey(layout.activeKey); layout.storageKey = normalizeKey(layout.storageKey)
         const keys = new Set(restoredTabs.map(tab => tab.key))
         const active = layout.activeKey && keys.has(layout.activeKey) ? layout.activeKey : null
@@ -125,9 +134,13 @@ function App() {
         setModule(activeTab ? moduleForTab(activeTab) : layout.module)
         setDirectoryCollapsed(layout.directoryCollapsed ?? false)
         setStorageDirectoryCollapsed(layout.storageDirectoryCollapsed ?? false)
+        setStorageDirectoryWidth(layout.panes?.storageDirectory ?? PANE_SPECS.storageDirectory.defaultWidth)
         setGardenView(layout.gardenView ?? 'tree')
         setGardenExpanded(layout.gardenExpanded ? layout.gardenExpanded.filter(id => topicTitles.has(id)) : null)
-        if (layout.sidebar) sessionStore().applySidebarPreference(layout.sidebar)
+        sessionStore().applySidebarPreference({
+          mode: layout.sidebar?.mode ?? 'notes',
+          width: layout.panes?.readerSidebar ?? layout.sidebar?.width ?? PANE_SPECS.readerSidebar.defaultWidth
+        })
       } catch {
         setLayoutNotice('无法读取上次的工作标签布局，已从 Storage 开始。')
       } finally {
@@ -137,6 +150,7 @@ function App() {
   }, [status.state])
   useEffect(() => {
     if (!layoutReady) return
+    const sidebar = sessionStore().sidebarPreferenceFor(storageDocumentId)
     const layout: WorkspaceLayout = {
       version: 1,
       module,
@@ -144,7 +158,8 @@ function App() {
       activeKey: activeKey && tabs.some(tab => tab.key === activeKey) ? activeKey : null,
       storageKey: storageKey && tabs.some(tab => tab.key === storageKey && isStorageTab(tab)) ? storageKey : null,
       gardenKey: gardenKey && tabs.some(tab => tab.key === gardenKey && !isStorageTab(tab)) ? gardenKey : null,
-      sidebar: sessionStore().sidebarPreferenceFor(storageDocumentId),
+      sidebar,
+      panes: { storageDirectory: storageDirectoryWidth, readerSidebar: sidebar.width },
       directoryCollapsed,
       storageDirectoryCollapsed,
       gardenView,
@@ -155,7 +170,7 @@ function App() {
       if (active && !result.ok && !saveNotice.current) { saveNotice.current = true; setLayoutNotice('工作标签布局未能保存。') }
     })
     return () => { active = false }
-  }, [layoutReady, module, tabs, activeKey, storageKey, gardenKey, layoutRevision, storageDocumentId, directoryCollapsed, storageDirectoryCollapsed, gardenView, gardenExpanded])
+  }, [layoutReady, module, tabs, activeKey, storageKey, gardenKey, layoutRevision, storageDocumentId, directoryCollapsed, storageDirectoryCollapsed, storageDirectoryWidth, gardenView, gardenExpanded])
   useEffect(() => {
     const update = () => {
       const preference = sessionStore().sidebarPreferenceFor(storageDocumentId)
@@ -225,7 +240,7 @@ function App() {
     setModule(moduleForTab(tab))
     if (isStorageTab(tab)) setStorageKey(tab.key)
     else if(tab.kind!=='settings') setGardenKey(tab.key)
-    requestAnimationFrame(() => tabRefs.current.get(tab.key)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+    requestAnimationFrame(() => tabRefs.current.get(tab.key)?.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
   }
   function showModule(name: Module) {
     setModule(name)
@@ -470,26 +485,68 @@ function App() {
     const nextTab = tabs[nextIndex]
     if (nextTab) { activateTab(nextTab); requestAnimationFrame(() => tabRefs.current.get(nextTab.key)?.focus()) }
   }
+  const actionsRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (activeKey) tabRefs.current.get(activeKey)?.parentElement?.scrollIntoView({inline:'nearest',block:'nearest'})
+  }, [activeKey, tabs.length])
+  function showTabMenu(event: React.MouseEvent, tab: WorkspaceTab) {
+    event.preventDefault()
+    activateTab(tab)
+    const menu = actionsRef.current
+    if (!menu) return
+    menu.open = true
+    const panel = menu.querySelector('div')!
+    panel.style.position = 'fixed'
+    panel.style.left = Math.max(4, Math.min(event.clientX, innerWidth - 180)) + 'px'
+    panel.style.top = event.clientY + 'px'
+    panel.style.right = 'auto'
+    menu.querySelector('summary')?.focus()
+  }
+  const tabList = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = tabList.current
+    if (!list) return
+    const scroll = (event: WheelEvent) => {
+      if (event.ctrlKey || event.deltaX || list.scrollWidth <= list.clientWidth) return
+      event.preventDefault()
+      list.scrollLeft += event.deltaY
+    }
+    list.addEventListener('wheel', scroll, {passive:false})
+    return () => list.removeEventListener('wheel', scroll)
+  }, [tabs.length > 0])
+  function openSettings(id:string){
+    openTab({kind:'settings',id,title:houseTitles[id],key:'settings:'+id})
+  }
+  useEffect(()=>{
+    const open=()=>openSettings('mcp')
+    window.addEventListener('open-mcp-settings',open)
+    return()=>window.removeEventListener('open-mcp-settings',open)
+  },[])
   const tabStopKey = activeKey ?? tabs[0]?.key
   const activeTab = activeKey ? tabs.find(tab => tab.key === activeKey) : undefined
   return <SourceNavigationContext.Provider value={(identity,target)=>{void window.yorw.documents.list().then(result=>{const record=result.ok?result.value.items.find(item=>item.id===identity):undefined;if(record)openDocumentAt(record,target);else setLayoutNotice('来源文献不可用。')}).catch(()=>setLayoutNotice('来源加载失败，请重试。'))}}><div className="app-shell">
-    <header className="app-header"><div className="app-brand"><strong>知栖 <span>Yorw</span></strong></div><nav className="module-nav" aria-label="工作区">{MODULES.map(name => <button key={name} ref={element => { if (element) navRefs.current.set(name, element); else navRefs.current.delete(name) }} aria-current={module === name ? 'page' : undefined} onClick={() => showModule(name)}>{name}</button>)}</nav></header>
+    <header className="app-header"><div className="app-brand"><strong>知栖 <span>Yorw</span></strong></div><nav className="module-nav" aria-label="工作区">{MODULES.map(name => <button key={name} ref={element => { if (element) navRefs.current.set(name, element); else navRefs.current.delete(name) }} aria-current={module === name ? 'page' : undefined} onClick={() => showModule(name)}>{name}</button>)}</nav><Appearance compact/></header>
     {tabs.length>0&&<div className="workspace-tabbar">
-      {tabs.length ? <div className="workspace-tablist" role="tablist" aria-label="工作标签">{tabs.map(tab => <div className={`workspace-tab-item${activeKey === tab.key ? ' active' : ''}`} role="presentation" key={tab.key}>
+      {tabs.length ? <div ref={tabList} className="workspace-tablist" role="tablist" aria-label="工作标签">{tabs.map(tab => <div className={`workspace-tab-item${activeKey === tab.key ? ' active' : ''}`} role="presentation" key={tab.key} onContextMenu={event=>showTabMenu(event,tab)}>
         <button type="button" role="tab" id={`tab-${tab.key}`} data-tab-key={tab.key} aria-selected={activeKey === tab.key} aria-controls={tab.kind==='settings' ? 'house-panel' : isStorageTab(tab) ? 'storage-panel' : 'garden-panel'} tabIndex={tab.key === tabStopKey ? 0 : -1} className="workspace-tab" title={`${tabKindLabel(tab)} · ${tab.title}`} ref={element => { if (element) tabRefs.current.set(tab.key, element); else tabRefs.current.delete(tab.key) }} onClick={() => activateTab(tab)} onKeyDown={event => onTabKeyDown(event, tab)}>
-          <span className="workspace-tab-title">{tab.title}</span>{tab.title!==tabKindLabel(tab)&&<span className="workspace-tab-kind">{tabKindLabel(tab)}</span>}
+          <Icon name={tab.kind}/><span className="workspace-tab-title">{tab.title}</span>{tab.title!==tabKindLabel(tab)&&<span className="workspace-tab-kind">{tabKindLabel(tab)}</span>}
           {(tab.kind === 'metadata' ? hasMetadataDraft(tab.id) : (tab.kind === 'document' || tab.kind === 'notes') ? unsaved.documents.has(tab.id) : (tab.kind === 'topic'||tab.kind==='topic-note'||tab.kind==='note-scope') ? unsaved.topics.has(tab.id) : tab.kind === 'topic-create' ? unsaved.create : tab.kind === 'topic-manage' ? unsaved.manage.has(tab.id) : tab.kind === 'ai' ? unsaved.reviews.has(tab.id) : false) && <span className="workspace-tab-dirty" aria-label="有未保存内容" title="有未保存内容">●</span>}
         </button>
-        <button type="button" className="workspace-tab-close" aria-label={`关闭${tabKindLabel(tab)} ${tab.title}`} title={`关闭${tabKindLabel(tab)}`} onClick={event => { event.stopPropagation(); void closeTab(tab) }}>×</button>
+        <button type="button" className="workspace-tab-close" aria-label={`关闭${tabKindLabel(tab)} ${tab.title}`} title={`关闭${tabKindLabel(tab)}`} onClick={event => { event.stopPropagation(); void closeTab(tab) }}><Icon name="close"/></button>
       </div>)}</div> : null}
-      {tabs.length > 1 && activeKey && <button type="button" className="workspace-tab-action" onClick={() => void closeOthers()}>关闭其他</button>}
+      <div className="tab-actions" onClickCapture={()=>actionsRef.current?.querySelector('div')?.removeAttribute('style')}>
+        <MoreActions anchor={actionsRef} label="标签操作" icon={<Icon name="more" size={18}/>}>
+          <button disabled={!activeTab} onClick={()=>activeTab && void closeTab(activeTab)}>关闭当前标签</button>
+          <button disabled={!activeTab || tabs.length<2} onClick={()=>void closeOthers()}>关闭其他</button>
+        </MoreActions>
+      </div>
     </div>}
     {layoutNotice && <p role="status" className="app-notice">{layoutNotice}<button onClick={() => setLayoutNotice('')}>关闭提示</button></p>}
     {status.state !== 'ready' && <p role="status" className={`app-status ${status.state}`}>{status.message}</p>}
     {(status.state === 'ready' || started) && (layoutReady ? <main className="app-main">
-      <div className="module-view" id="storage-panel" role={module === 'Storage' && activeTab && isStorageTab(activeTab) ? 'tabpanel' : undefined} aria-labelledby={module === 'Storage' && activeTab && isStorageTab(activeTab) ? `tab-${activeTab.key}` : undefined} hidden={module !== 'Storage'}><Storage activeDocumentId={storageDocumentId} activeTool={storageTool} storageDirectoryCollapsed={storageDirectoryCollapsed} onToggleStorageDirectory={() => setStorageDirectoryCollapsed(value => !value)} onOpenDocument={document => openTab(documentTab(document.id, document.title || document.original_name))} onOpenTool={(tool, document) => expandTool(document, tool)} onCollapseTool={(tool, document) => collapseTool(document, tool)} onCloseMetadata={closeMetadataTab} onNavigate={(document, target) => openDocumentAt(document, target)} onShowNotes={document => expandTool(document, 'notes')} onOpenTopic={topic => openTab(topicTab(topic.id, topic.title))} pendingJump={pendingJump} onJumpApplied={clearJump} pendingFolder={pendingFolder} onFolderApplied={()=>setPendingFolder(null)} onShowLibrary={showLibrary} onTitles={updateDocumentTitles} /></div>
-      <div className="module-view" id="garden-panel" role={module === 'Garden' && activeTab && !isStorageTab(activeTab) ? 'tabpanel' : undefined} aria-labelledby={module === 'Garden' && activeTab && !isStorageTab(activeTab) ? `tab-${activeTab.key}` : undefined} hidden={module !== 'Garden'}><div className="garden-content-host" hidden={activeTab?.kind==='assistant'||activeTab?.kind==='proposal'}><Garden onDeleted={topicDeleted} activeTopicId={gardenTopicId} activePage={gardenPage} onOpenTopic={topic => openTab(topicTab(topic.id, topic.title))} onOpenTool={(tool, topic) => expandGardenTool(topic, tool)} onCollapseTool={(tool, topic) => collapseGardenTool(topic, tool)} onOpenCreate={parentId => openCreate(parentId)} onCloseCreate={closeCreateTab} onCreateComplete={createComplete} onOpenManage={openManage} onCloseManage={closeManage} directoryCollapsed={directoryCollapsed} onToggleDirectory={() => setDirectoryCollapsed(value => !value)} view={gardenView} onViewChange={setGardenView} expanded={gardenExpanded} onExpandedChange={setGardenExpanded} onTitles={updateTopicTitles} /></div>{tabs.some(tab=>tab.kind==='proposal')&&<div className="proposal-host" hidden={activeTab?.kind!=='proposal'}>{activeTab?.kind==='proposal'&&<ProposalDetail key={activeTab.id} id={activeTab.id} active={module==='Garden'&&activeKey===activeTab.key}/>}</div>}{tabs.some(tab=>tab.kind==='assistant')&&<div className="research-host" hidden={activeTab?.kind!=='assistant'}><ResearchAssistant onOpenTopic={id=>{void window.yorw.garden.get(id).then(r=>{if(r.ok)openTab(gardenToolTab('topic-note',r.value.topic.id,r.value.topic.title))})}} onOpenNote={id=>{void window.yorw.documents.list().then(r=>{const d=r.ok?r.value.items.find(d=>d.id===id):null;if(d)expandTool(d,'notes')})}}/></div>}</div>
-      <div className="module-view house-view" id="house-panel" role={module==='House'&&activeTab?.kind==='settings'?'tabpanel':undefined} aria-labelledby={module==='House'&&activeTab?.kind==='settings'?`tab-${activeTab.key}`:undefined} hidden={module !== 'House'}><div hidden={activeTab?.kind==='settings'}><House onOpen={id=>openTab({kind:'settings',id,title:houseTitles[id],key:`settings:${id}`})}/></div>{tabs.filter(tab=>tab.kind==='settings').map(tab=><div key={tab.key} hidden={activeKey!==tab.key}><House page={tab.id} active={module==='House'&&activeKey===tab.key}/></div>)}</div>
+      <div className="module-view" id="storage-panel" role={module === 'Storage' && activeTab && isStorageTab(activeTab) ? 'tabpanel' : undefined} aria-labelledby={module === 'Storage' && activeTab && isStorageTab(activeTab) ? `tab-${activeTab.key}` : undefined} hidden={module !== 'Storage'}><Storage activeDocumentId={storageDocumentId} activeTool={storageTool} storageDirectoryCollapsed={storageDirectoryCollapsed} storageDirectoryWidth={storageDirectoryWidth} onStorageDirectoryWidthChange={setStorageDirectoryWidth} onToggleStorageDirectory={() => setStorageDirectoryCollapsed(value => !value)} onOpenDocument={document => openTab(documentTab(document.id, document.title || document.original_name))} onOpenTool={(tool, document) => expandTool(document, tool)} onCollapseTool={(tool, document) => collapseTool(document, tool)} onCloseMetadata={closeMetadataTab} onNavigate={(document, target) => openDocumentAt(document, target)} onShowNotes={document => expandTool(document, 'notes')} onOpenTopic={topic => openTab(topicTab(topic.id, topic.title))} pendingJump={pendingJump} onJumpApplied={clearJump} pendingFolder={pendingFolder} onFolderApplied={()=>setPendingFolder(null)} onShowLibrary={showLibrary} onTitles={updateDocumentTitles} /></div>
+      <div className="module-view" id="garden-panel" role={module === 'Garden' && activeTab && !isStorageTab(activeTab) ? 'tabpanel' : undefined} aria-labelledby={module === 'Garden' && activeTab && !isStorageTab(activeTab) ? `tab-${activeTab.key}` : undefined} hidden={module !== 'Garden'}><div className="garden-content-host" hidden={activeTab?.kind==='assistant'||activeTab?.kind==='proposal'}><Garden onDeleted={topicDeleted} activeTopicId={gardenTopicId} activePage={gardenPage} onOpenTopic={topic => openTab(topicTab(topic.id, topic.title))} onOpenTool={(tool, topic) => expandGardenTool(topic, tool)} onCollapseTool={(tool, topic) => collapseGardenTool(topic, tool)} onOpenCreate={parentId => openCreate(parentId)} onCloseCreate={closeCreateTab} onCreateComplete={createComplete} onOpenManage={openManage} onCloseManage={closeManage} directoryCollapsed={directoryCollapsed} onToggleDirectory={() => setDirectoryCollapsed(value => !value)} view={gardenView} onViewChange={setGardenView} expanded={gardenExpanded} onExpandedChange={setGardenExpanded} onTitles={updateTopicTitles} /></div>{tabs.some(tab=>tab.kind==='proposal')&&<div className="proposal-host" hidden={activeTab?.kind!=='proposal'}>{activeTab?.kind==='proposal'&&<ProposalDetail key={activeTab.id} id={activeTab.id} active={module==='Garden'&&activeKey===activeTab.key}/>}</div>}{tabs.some(tab=>tab.kind==='assistant')&&<div className="research-host" hidden={activeTab?.kind!=='assistant'}><ResearchAssistant onOpenTopic={id=>{void window.yorw.garden.get(id).then(r=>{if(r.ok)openTab(gardenToolTab('topic-note',r.value.topic.id,r.value.topic.title))})}}/></div>}</div>
+      <div className="module-view house-view" id="house-panel" role={module==='House'&&activeTab?.kind==='settings'?'tabpanel':undefined} aria-labelledby={module==='House'&&activeTab?.kind==='settings'?`tab-${activeTab.key}`:undefined} hidden={module !== 'House'}>{activeTab?.kind!=='settings'&&<HouseNav onOpen={openSettings}/>}{tabs.filter(tab=>tab.kind==='settings').map(tab=><div key={tab.key} hidden={activeKey!==tab.key}><House onOpen={openSettings} page={tab.id} active={module==='House'&&activeKey===tab.key}/></div>)}</div>
     </main> : <p className="app-status" role="status">正在恢复工作标签…</p>)}
     {closePrompt && <div className="close-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) answerClose('cancel') }}>
       <div ref={closeDialog} className="close-dialog" role="dialog" aria-modal="true" aria-labelledby="close-dialog-title" onKeyDown={onDialogKeyDown}>

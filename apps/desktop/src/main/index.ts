@@ -1,9 +1,14 @@
+import {shell} from 'electron'
+import {themeSmoke} from './theme-smoke'
 import {runCollaborationSmoke,resumeCollaborationSmoke} from './collaboration-smoke'
 import {Collaboration} from './collaboration'
 import {runNotebooksSmoke,resumeNotebooksSmoke} from './notebooks-smoke'
-import {runResearchSmoke} from './research-smoke'
+import {readResearchDraft,runResearchSmoke} from './research-smoke'
 import {Research,ResearchMemory} from './research'
+import {runAgentBenchmark} from './agent-benchmark'
 import {runModelProfilesSmoke} from './model-profiles-smoke'
+import {mcpPreferencesResume} from './mcp-composer-smoke'
+import {resumeDocumentResearch} from './document-research-smoke'
 import {runReaderNavigationSmoke} from './reader-navigation-smoke'
 import {runChatMemorySmoke} from './chat-memory-smoke'
 import {runContinuousReadingSmoke} from './continuous-reading-smoke'
@@ -11,6 +16,7 @@ import {runHistoryLayoutSmoke} from './history-layout-smoke'
 import {runDocumentManagementSmoke} from './document-management-smoke'
 import {runMetadataReviewSmoke} from './metadata-review-smoke'
 import {runUiSmoke,captureUiContent} from './ui-smoke'
+import {runStorageLayoutSmoke} from './storage-layout-smoke'
 import {runFoldersSmoke} from './folders-smoke'
 import {runEnrichmentSmoke} from './enrichment-smoke'
 import {Enrichment} from './enrichment'
@@ -49,10 +55,12 @@ else app.whenReady().then(async () => {
   const smokeReport = process.argv.find(arg => arg.startsWith('--report-dir='))?.slice(13)
   const readerSmoke = process.argv.includes('--yorw-smoke') && process.argv.includes('--reader-smoke') && !!smokeReport
   const workspacePath = readerSmoke ? join(smokeReport!, 'workspace') : join(app.getPath('userData'), 'workspace')
-  backend = app.isPackaged
+  backend = readerSmoke && !app.isPackaged && process.argv.includes('--frozen-backend')
+    ? new Backend(join(root,'services/api/dist/yorw-api/yorw-api.exe'),[],root,workspacePath)
+    : app.isPackaged
     ? new Backend(join(process.resourcesPath, 'backend/yorw-api/yorw-api.exe'), [], process.resourcesPath, workspacePath)
     : new Backend(join(root, 'services/api/.venv/Scripts/python.exe'), ['-m', 'yorw_api'], join(root, 'services/api/src'), workspacePath)
-  const window = new BrowserWindow({ show: !process.argv.includes('--yorw-smoke'), width: 1200, height: 800, minWidth: 900, minHeight: 640, title: '知栖 Yorw', webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, offscreen: !!smokeProfile } })
+  const window = new BrowserWindow({ show: false, width: 1200, height: 800, minWidth: 900, minHeight: 640, title: '知栖 Yorw', webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, offscreen: !!smokeProfile } })
   if (readerSmoke) window.webContents.on('render-process-gone', (_event, details) => { void writeFile(join(smokeReport!, 'renderer-exit.json'), JSON.stringify(details)) })
   const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
   const allowed = (url: string) => devUrl ? url === devUrl || url === devUrl + '/' : url === pathToFileURL(join(__dirname, '../renderer/index.html')).href
@@ -62,10 +70,10 @@ else app.whenReady().then(async () => {
     return backend.status
   })
   const providers = new Providers(backend, join(readerSmoke ? smokeReport! : app.getPath('userData'), 'secrets'))
-  const providerAction = (action: (input: any) => Promise<unknown>) => async (event: Electron.IpcMainInvokeEvent, input: unknown) => {
+  const providerAction = (action: (...inputs: any[]) => Promise<unknown>) => async (event: Electron.IpcMainInvokeEvent, ...inputs: unknown[]) => {
     if (window.isDestroyed()) throw new Error('WINDOW_CLOSED')
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !allowed(event.senderFrame.url)) throw new Error('IPC_DENIED')
-    try { return { ok: true, value: await action(input) } }
+    try { return { ok: true, value: await action(...inputs) } }
     catch (error) {
       const code = operationError(error)
       return { ok: false, code }
@@ -167,7 +175,9 @@ else app.whenReady().then(async () => {
   ipcMain.handle('tasks:cancel', providerAction(input => documents.cancel(input)))
   ipcMain.handle('tasks:retry', providerAction(input => documents.retry(input)))
   const memory=new ResearchMemory(backend,providers)
-  ipcMain.handle('memory:view',providerAction(key=>memory.view(key)))
+  ipcMain.handle('memory:semantic',providerAction(()=>memory.semantic()))
+  ipcMain.handle('memory:save-semantic',providerAction(input=>memory.saveSemantic(input)))
+  ipcMain.handle('memory:view',providerAction((key,options)=>memory.view(key,options)))
   ipcMain.handle('memory:edit',providerAction(input=>memory.edit(input)))
   ipcMain.handle('memory:preferences',providerAction(input=>memory.preferences(input)))
   ipcMain.handle('memory:export',providerAction(key=>memory.export(key)))
@@ -176,9 +186,27 @@ else app.whenReady().then(async () => {
   app.once('will-quit',()=>clearInterval(memoryTimer))
   const collaboration=new Collaboration(backend)
   for(const method of ['list','get','preview','decide','candidates','topics'] as const)ipcMain.handle(`collaboration:${method}`,providerAction(input=>collaboration[method](input)))
-  const research=new Research(backend,providers)
+  // The offline rejection fixture has no external transport permission.
+  const manualFixture=readerSmoke&&process.argv.includes('--research-smoke')
+  const research=new Research(backend,providers,manualFixture?undefined:()=>providers.researchWebAccess())
+  ipcMain.handle('research:metadata-settings',providerAction(()=>backend.request('/v1/research/metadata/settings')))
+  ipcMain.handle('research:metadata-save',providerAction(input=>{
+    if(typeof input?.enabled!=='boolean'||!Number.isSafeInteger(input.version)||input.version<1)throw Error('INVALID_INPUT')
+    return backend.request('/v1/research/metadata/settings','PUT',{enabled:input.enabled,version:input.version})
+  }))
+  ipcMain.handle('research:web-settings',providerAction(()=>providers.webSettings()))
+  ipcMain.handle('research:web-save',providerAction(input=>providers.saveWeb(input)))
+  ipcMain.handle('research:web-check',providerAction(async()=>backend.request('/v1/research/web/check','POST',{},await providers.webCredentials())))
+  ipcMain.handle('research:web-decide',providerAction(input=>research.decideWeb(input)))
+  ipcMain.handle('research:web-open',providerAction(async input=>{await shell.openExternal(await research.webSource(input));return {opened:true}}))
+  ipcMain.handle('research:workspace-mcp',providerAction(action=>research.workspaceMcp(action)))
+  ipcMain.handle('research:budget',providerAction(()=>research.budget()))
+  ipcMain.handle('research:save-budget',providerAction(input=>research.saveBudget(input)))
   ipcMain.handle('research:list',providerAction(()=>research.list()))
   ipcMain.handle('research:get',providerAction(input=>research.get(input)))
+  ipcMain.handle('research:set-mcp',providerAction(input=>research.setMcp(input)))
+  ipcMain.handle('research:document',providerAction(input=>research.document(input)))
+  ipcMain.handle('research:save-note',providerAction(input=>research.saveNote(input)))
   ipcMain.handle('research:ask',providerAction(input=>research.ask(input)))
   ipcMain.handle('research:edit',providerAction(input=>research.edit(input)))
   ipcMain.handle('research:remove',providerAction(input=>research.remove(input)))
@@ -203,7 +231,27 @@ else app.whenReady().then(async () => {
   window.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
   if (devUrl) await window.loadURL(devUrl)
   else await window.loadFile(join(__dirname, '../renderer/index.html'))
+  if (!process.argv.includes('--yorw-smoke')) window.show()
   await backend.start()
+  if(readerSmoke && process.argv.includes('--storage-layout-smoke')){
+    const resume=process.argv.includes('--storage-layout-resume')
+    try{await runStorageLayoutSmoke(window,backend,smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){
+      await writeFile(join(smokeReport!,resume?'storage-layout-resume-error.json':'storage-layout-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}))
+      if(!window.isDestroyed())await writeFile(join(smokeReport!,'storage-layout-error.png'),(await window.webContents.capturePage()).toPNG())
+      await backend.stop();app.exit(1)
+    }
+    return
+  }
+  if(readerSmoke && !app.isPackaged && process.argv.includes('--theme-smoke')){
+    try { await themeSmoke(window,backend,smokeReport!); await backend.stop(); app.exit(0) }
+    catch(error){
+      await writeFile(join(smokeReport!,'theme-error.txt'),String(error))
+      await writeFile(join(smokeReport!,'failed.png'),(await window.webContents.capturePage()).toPNG())
+      await backend.stop(); app.exit(1)
+    }
+    return
+  }
   if(readerSmoke && (process.argv.includes('--collaboration-smoke')||process.argv.includes('--collaboration-resume-smoke'))){
     const resume=process.argv.includes('--collaboration-resume-smoke')
     try{if(resume)await resumeCollaborationSmoke(window,backend,smokeReport!);else await runCollaborationSmoke(window,backend,providers,smokeReport!);await backend.stop();app.exit(0)}
@@ -220,9 +268,34 @@ else app.whenReady().then(async () => {
     catch(error){await writeFile(join(smokeReport!,'notebooks-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));if(!window.isDestroyed())await writeFile(join(smokeReport!,'notebooks-error.png'),(await window.webContents.capturePage()).toPNG());await backend.stop();app.exit(1)}
     return
   }
+  if(readerSmoke && process.argv.includes('--document-research-resume-smoke')){
+    try{await resumeDocumentResearch(window,backend,smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){await writeFile(join(smokeReport!,'document-research-resume-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
+    return
+  }
+  if(readerSmoke && process.argv.includes('--mcp-preferences-resume-smoke')){
+    try{await mcpPreferencesResume(window,backend,smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){await writeFile(join(smokeReport!,'mcp-composer-resume-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
+    return
+  }
+  if(readerSmoke && process.argv.includes('--research-draft-resume-smoke')){
+    try{
+      await writeFile(join(smokeReport!,'research-draft-resume.json'),JSON.stringify(await readResearchDraft(window)))
+      await backend.stop();app.exit(0)
+    }catch(error){
+      await writeFile(join(smokeReport!,'research-draft-resume-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}))
+      await backend.stop();app.exit(1)
+    }
+    return
+  }
   if(readerSmoke && process.argv.includes('--research-smoke')){
     try{await runResearchSmoke(window,backend,providers,smokeReport!);await backend.stop();app.exit(0)}
     catch(error){await writeFile(join(smokeReport!,'research-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
+    return
+  }
+  if(readerSmoke && process.argv.includes('--agent-benchmark')){
+    try{await runAgentBenchmark(smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){await writeFile(join(smokeReport!,'agent-benchmark-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
     return
   }
   if(readerSmoke && process.argv.includes('--model-profiles-smoke')){
@@ -295,8 +368,8 @@ else app.whenReady().then(async () => {
       const tabProof = readerSmoke && process.argv.includes('--tabs-smoke') ? await runWorkspaceTabsSmoke(window) : null
       if(tabProof)await writeFile(join(reportDir,'topic-menu-smoke.json'),JSON.stringify(await runTopicMenuSmoke(window,reportDir),null,2))
       const tabResumeProof = readerSmoke && process.argv.includes('--tabs-resume-smoke') ? await runWorkspaceTabsResumeSmoke(window) : null
-      const citationProof = readerSmoke && process.argv.includes('--tabs-citation-smoke') ? await runWorkspaceCitationSmoke(window,providers) : null
-      const chatProof = readerSmoke && process.argv.includes('--tabs-chat-smoke') ? await runWorkspaceChatSmoke(window,providers) : null
+      const citationProof = readerSmoke && process.argv.includes('--tabs-citation-smoke') ? await runWorkspaceCitationSmoke(window,providers,backend) : null
+      const chatProof = readerSmoke && process.argv.includes('--tabs-chat-smoke') ? await runWorkspaceChatSmoke(window,providers,backend) : null
       const toolResumeProof = readerSmoke && process.argv.includes('--tabs-tool-resume-smoke') ? await runWorkspaceTabsToolResumeSmoke(window) : null
       const resourceProof = readerSmoke && process.argv.includes('--tabs-resource-smoke') ? await runResourceRelationsSmoke(window, backend) : null
       const tabCloseProof = readerSmoke && process.argv.includes('--tabs-close-smoke') ? await runWorkspaceTabsCloseSmoke(window) : null

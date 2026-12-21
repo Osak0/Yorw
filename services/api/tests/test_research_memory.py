@@ -224,7 +224,7 @@ def test_schema26_upgrade_backfills_once_with_backup(tmp_path):
     did=doc(old);old.close();db.close()
     for _ in range(2):
         db=Database(workspace);lib=Library(db);memory=ResearchMemory(lib)
-        assert db.version==31
+        assert db.version==40
         assert len(memory.rows("SELECT id FROM research_activity WHERE event_key LIKE 'snapshot-document:%' AND document_id=?",(did,)))==1
         assert list((workspace.root/'backups').glob('*.sqlite3'))
         memory.close();lib.close();db.close()
@@ -278,3 +278,183 @@ def test_long_guide_rejects_new_request_but_idempotent_retry_returns_old_task(li
     assert error.value.detail=='GUIDE_TOO_LONG'
     assert len(service.listing()['items'])==1
     service.close();memory.close()
+
+
+def insert_entry(memory,scope,text,*,certainty='fact',pinned=0,event_ids=None,source_refs=None,progress=None,revision_kind=None,forgotten=0,created_at='time'):
+    identity=str(uuid4())
+    with memory.db.write() as conn:
+        conn.execute('INSERT INTO research_memory_entries(id,scope_key,text_md,certainty,event_ids_json,source_refs_json,task_json,pinned,forgotten,created_at,revision_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                     (identity,scope,text,certainty,json.dumps(event_ids or []),json.dumps(source_refs or []),json.dumps(progress or {},ensure_ascii=False),pinned,forgotten,created_at,revision_kind or ''))
+    return identity
+
+
+def doc_activity(memory,topic,document_id,summary='Discuss owned paper',payload=None):
+    identity=str(uuid4())
+    body={'question':summary,**(payload or {})}
+    with memory.db.write() as conn:
+        cur=conn.execute('INSERT INTO research_activity(event_key,kind,object_id,object_version,document_id,topic_id,summary,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
+                         (identity,'owned_fixture',identity,'1',document_id,topic,summary,json.dumps(body,ensure_ascii=False),'2026-01-01T00:00:00Z'))
+        return cur.lastrowid
+
+
+def block_ref(library,document_id,text='fixture evidence'):
+    from yorw_api.research_tools import digest
+    block=str(uuid4())
+    with library.db.write() as conn:
+        conn.execute("INSERT INTO document_blocks(id,document_id,extraction_version,ordinal,block_type,text,section_path_json,physical_page,location_json) VALUES(?,?,1,1,'paragraph',?,'[]',1,'{}')",(block,document_id,text))
+    return {'kind':'document','object_id':block,'document_id':document_id,'title':'fixture block','version':'1','text':text,'page':1,'start':0,'hash':digest(text)}
+
+
+def test_view_management_states_documents_and_source_invalid_entries(library):
+    from test_research_catalog import make_document,link
+    memory,topic=setup(library)
+    alpha=make_document(library,'alpha.txt',title='Alpha paper')
+    beta=make_document(library,'beta.txt',title='Beta paper')
+    link(library,alpha,topic)
+    ref=block_ref(library,alpha)
+    event=doc_activity(memory,topic,alpha,'Alpha finding',{'sources':[{'kind':'document','object_id':ref['object_id'],'document_id':alpha}]})
+    stale_event=doc_activity(memory,topic,alpha,'Alpha stale')
+    excluded_event=doc_activity(memory,topic,alpha,'Alpha excluded')
+    candidate=insert_entry(memory,topic,'Candidate text',certainty='candidate',event_ids=[event],source_refs=[ref],progress={'status':'模型整理，待核对','next_step':'核对依据'})
+    index=insert_entry(memory,topic,'Index text',certainty='index')
+    pinned=insert_entry(memory,topic,'Pinned statement',certainty='user_statement',pinned=1,event_ids=[event],source_refs=[ref])
+    missing=insert_entry(memory,topic,'Missing source text',certainty='fact',event_ids=[999999])
+    stale_ref=insert_entry(memory,topic,'Stale ref text',certainty='fact',event_ids=[stale_event],source_refs=[{**ref,'hash':'0'*64}])
+    excluded=insert_entry(memory,topic,'Excluded source text',certainty='fact',event_ids=[excluded_event])
+    with library.db.write() as conn:
+        conn.execute("INSERT INTO research_memory_exclusions(object_kind,object_id,created_at) VALUES('event',?,?)",(str(excluded_event),'time'))
+    corrected=memory.edit(topic,Edit(version=1,text='User corrected statement'))
+    correction=next(e for e in corrected['entries'] if e['text_md']=='User corrected statement')
+    assert correction['state']=='user_confirmed' and correction['revision_kind']=='correction'
+    view=memory.view(topic)
+    assert [d['id'] for d in view['documents']]==[alpha]
+    assert view['documents'][0]['title']=='Alpha paper'
+    assert view['document_id'] is None and view['query']==''
+    states={e['id']:e['state'] for e in view['entries']}
+    assert states[candidate]=='pending_review'
+    assert states[index]=='auto_organized'
+    assert states[pinned]=='user_confirmed'
+    assert states[correction['id']]=='user_confirmed'
+    invalid={e['id']:e for e in view['invalid_entries']}
+    assert invalid[missing]['state']=='source_invalid' and invalid[missing]['invalid_reason']=='event_missing'
+    assert invalid[stale_ref]['state']=='source_invalid' and invalid[stale_ref]['invalid_reason']=='source_unavailable'
+    assert invalid[excluded]['state']=='source_invalid' and invalid[excluded]['invalid_reason']=='event_excluded'
+    assert all(i not in states for i in (missing,stale_ref,excluded))
+    assert 'Missing source text' not in view['markdown'] and 'Stale ref text' not in view['markdown'] and 'Excluded source text' not in view['markdown']
+    assert memory.entries(topic) and all('state' not in e for e in memory.entries(topic))
+    global_view=memory.view('global')
+    assert [d['id'] for d in global_view['documents']]==[alpha,beta]
+    with pytest.raises(HTTPException) as error:memory.view(topic,document_id=beta)
+    assert error.value.status_code==404 and error.value.detail=='DOCUMENT_NOT_FOUND'
+    with pytest.raises(HTTPException) as error:memory.view('global',document_id=str(uuid4()))
+    assert error.value.status_code==404 and error.value.detail=='DOCUMENT_NOT_FOUND'
+    with pytest.raises(HTTPException) as error:memory.view(topic,document_id='bad-id')
+    assert error.value.status_code==422 and error.value.detail=='INVALID_INPUT'
+    with pytest.raises(HTTPException) as error:memory.view(topic,q='x'*201)
+    assert error.value.status_code==422 and error.value.detail=='INVALID_INPUT'
+    memory.close()
+
+
+def test_view_document_scope_filters_entries_events_and_keeps_snapshot(library):
+    from test_research_catalog import make_document,link
+    memory,topic=setup(library)
+    alpha=make_document(library,'alpha.txt',title='Alpha paper')
+    beta=make_document(library,'beta.txt',title='Beta paper')
+    gamma=make_document(library,'gamma.txt',title='Gamma paper')
+    link(library,alpha,topic);link(library,beta,topic)
+    ref_a=block_ref(library,alpha,'alpha evidence')
+    ref_b=block_ref(library,beta,'beta evidence')
+    event_a=doc_activity(memory,topic,alpha,'Alpha finding',{'sources':[{'kind':'document','object_id':ref_a['object_id'],'document_id':alpha}]})
+    event_b=doc_activity(memory,topic,None,'Beta payload finding',{'sources':[{'kind':'document','object_id':ref_b['object_id'],'document_id':beta}]})
+    entry_a=insert_entry(memory,topic,'Alpha entry',event_ids=[event_a],source_refs=[ref_a])
+    entry_b=insert_entry(memory,topic,'Beta entry',event_ids=[event_b],source_refs=[ref_b])
+    memory.edit(topic,Edit(version=1,text='Shared correction'))
+    stale_b=insert_entry(memory,topic,'Beta stale entry',event_ids=[event_b],source_refs=[{**ref_b,'hash':'0'*64}])
+    unfiltered=memory.view(topic)
+    filtered=memory.view(topic,document_id=alpha)
+    ids={e['id'] for e in filtered['entries']}
+    assert entry_a in ids and entry_b not in ids and any(e['text_md']=='Shared correction' for e in filtered['entries'])
+    assert [e['id'] for e in filtered['invalid_entries']]==[]
+    summaries={e['summary'] for e in filtered['events']}
+    assert 'Alpha finding' in summaries and 'Beta payload finding' not in summaries
+    assert filtered['document_id']==alpha and filtered['query']==''
+    assert filtered['content_version']==unfiltered['content_version']
+    assert filtered['markdown']==unfiltered['markdown'] and 'Beta entry' in filtered['markdown']
+    assert filtered['log_markdown']==unfiltered['log_markdown']
+    beta_filtered=memory.view(topic,document_id=beta)
+    assert stale_b in {e['id'] for e in beta_filtered['invalid_entries']}
+    assert 'Beta payload finding' in {e['summary'] for e in beta_filtered['events']}
+    assert beta_filtered['log_markdown']==unfiltered['log_markdown']
+    with pytest.raises(HTTPException) as error:memory.view(topic,document_id=gamma)
+    assert error.value.status_code==404
+    memory.close()
+
+
+def test_view_local_keyword_search_across_entries_invalid_events_forgotten_and_exclusions(library):
+    from test_research_catalog import make_document,link
+    memory,topic=setup(library)
+    alpha=make_document(library,'alpha.txt',title='Alpha paper');link(library,alpha,topic)
+    ref=block_ref(library,alpha,'QuantumToken evidence')
+    event=doc_activity(memory,topic,alpha,'AlphaEventToken summary',{'sources':[{'kind':'document','object_id':ref['object_id'],'document_id':alpha,'text':'QuantumToken evidence'}]})
+    entry=insert_entry(memory,topic,'EntryTextToken about owned work',event_ids=[event],source_refs=[ref],progress={'status':'PendingToken','next_step':'下一步'})
+    invalid=insert_entry(memory,topic,'InvalidToken missing source',event_ids=[999999])
+    forgotten=insert_entry(memory,topic,'ForgottenToken background',forgotten=1,created_at='2026-01-02T00:00:00Z')
+    excluded_event=doc_activity(memory,topic,alpha,'ExcludedEventToken summary')
+    with library.db.write() as conn:
+        conn.execute("INSERT INTO research_memory_exclusions(object_kind,object_id,created_at) VALUES('event',?,?)",(str(excluded_event),'2026-01-03T00:00:00Z'))
+    base=memory.view(topic)
+    by_text=memory.view(topic,q='entrytexttoken')
+    assert [e['id'] for e in by_text['entries']]==[entry] and by_text['invalid_entries']==[]
+    assert by_text['query']=='entrytexttoken' and by_text['content_version']==base['content_version']
+    assert by_text['markdown']==base['markdown'] and 'EntryTextToken' in by_text['markdown']
+    by_ref=memory.view(topic,q='quantumtoken')
+    assert entry in {e['id'] for e in by_ref['entries']}
+    assert event in {e['id'] for e in by_ref['events']}
+    assert entry in {e['id'] for e in memory.view(topic,q='pendingtoken')['entries']}
+    by_invalid=memory.view(topic,q='invalidtoken')
+    assert by_invalid['entries']==[] and [e['id'] for e in by_invalid['invalid_entries']]==[invalid]
+    by_forgotten=memory.view(topic,q='forgottentoken')
+    assert by_forgotten['entries']==[] and [e['id'] for e in by_forgotten['forgotten']]==[forgotten]
+    by_excluded=memory.view(topic,q='excludedeventtoken')
+    assert any(e['object_kind']=='event' and e['object_id']==str(excluded_event) and 'ExcludedEventToken' in e['label'] for e in by_excluded['exclusions'])
+    excluded_view=next(e for e in by_excluded['events'] if e['id']==excluded_event)
+    assert excluded_view['excluded'] is True and excluded_view['valid'] is False
+    empty=memory.view(topic,q='no-such-token-anywhere')
+    assert empty['entries']==[] and empty['invalid_entries']==[] and empty['forgotten']==[] and empty['exclusions']==[] and empty['events']==[]
+    assert [d['id'] for d in empty['documents']]==[alpha]
+    memory.close()
+
+
+def test_view_exclusion_context_forget_restore_and_recall_isolation(library):
+    memory,topic=setup(library);prefs(memory,event_threshold=1)
+    identity=activity(memory,topic,'Original hypothesis to forget')
+    memory.local_maintain(topic)
+    view=memory.view(topic)
+    entry=next(e for e in view['entries'] if identity in e['event_ids'])
+    assert entry['state']=='pending_review'
+    memory.edit(topic,Edit(version=1,entry_id=entry['id'],text='Corrected owned direction',action='correct'))
+    context,_=memory.context({'mode':'topic','topic_id':topic},'What is our direction?')
+    assert 'Corrected owned direction' in json.dumps(context,ensure_ascii=False)
+    assert 'Original hypothesis' not in json.dumps(context,ensure_ascii=False)
+    forgotten_view=memory.view(topic)
+    assert any(f['id']==entry['id'] and f['created_at'] and identity in f['event_ids'] for f in forgotten_view['forgotten'])
+    exclusion=next(x for x in forgotten_view['exclusions'] if x['object_kind']=='event' and x['object_id']==str(identity))
+    assert exclusion['label']=='Original hypothesis to forget' and exclusion['created_at']
+    event=next(e for e in forgotten_view['events'] if e['id']==identity)
+    assert event['valid'] is False and event['excluded'] is True
+    assert 'Original hypothesis' not in forgotten_view['markdown']
+    searched=memory.view(topic,q='original hypothesis')
+    assert any(f['id']==entry['id'] for f in searched['forgotten'])
+    assert any(x['object_id']==str(identity) for x in searched['exclusions'])
+    assert not any('Original hypothesis' in e['text_md'] for e in memory.view(topic)['entries'])
+    correction=next(e for e in forgotten_view['entries'] if e['text_md']=='Corrected owned direction')
+    memory.edit(topic,Edit(version=2,entry_id=correction['id'],action='forget'))
+    after,_=memory.context({'mode':'topic','topic_id':topic},'What is our direction?')
+    assert 'Corrected owned direction' not in json.dumps(after,ensure_ascii=False)
+    memory.local_maintain(topic)
+    again,_=memory.context({'mode':'topic','topic_id':topic},'What is our direction?')
+    assert 'Corrected owned direction' not in json.dumps(again,ensure_ascii=False)
+    restored=memory.edit(topic,Edit(version=3,entry_id=entry['id'],action='reintroduce'))
+    assert any(e['id']==entry['id'] for e in restored['entries'])
+    assert not any(x['object_kind']=='event' and x['object_id']==str(identity) for x in restored['exclusions'])
+    memory.close()

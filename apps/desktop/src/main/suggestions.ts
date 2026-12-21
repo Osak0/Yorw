@@ -18,8 +18,8 @@ export class Suggestions{
  async generate(input:SuggestionInput&{request_id:string;config_version:number}){
   const body=payload(input),topic=id(input.topic_id),request_id=id(input.request_id)
   if(!Number.isSafeInteger(input.config_version)||input.config_version<1)throw new Error('INVALID_INPUT')
-  const credentials=await this.providers.chatCredentials()
+  const credentials=await this.providers.generationCredentials()
   if(credentials.version!==input.config_version)throw new Error('CONFIG_CHANGED')
-  return this.backend.request(`/v1/topics/${topic}/suggestions`,'POST',{...body,request_id,config_version:credentials.version},credentials.key)
+  return this.backend.request(`/v1/topics/${topic}/suggestions`,'POST',{...body,request_id,config_version:credentials.version},undefined,{chat:credentials,embedding:{key:'',version:0}})
  }
 }

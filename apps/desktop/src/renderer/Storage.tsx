@@ -1,6 +1,8 @@
-import {DirectorySplitter,useDirectoryWidth} from './DirectorySplitter'
 import {LibraryDirectory,directDocuments,folderPath,type Folder} from './LibraryDirectory'
+import {SplitPane,usePaneWidth} from './SplitPane'
+import {PANE_SPECS} from '../shared/panes'
 import React, { useEffect, useState } from 'react'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ReadingWorkspace } from './ReadingWorkspace'
 import { hasMetadataDraft } from './MetadataEditor'
 import { documentHasUnsavedNotes } from './notebook'
@@ -27,10 +29,12 @@ export function filterDocuments(documents: DocumentRecord[], query: string): Doc
   ].some(value => value.toLocaleLowerCase().includes(needle)))
 }
 
-export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapsed, onToggleStorageDirectory, onOpenDocument, onOpenTool, onCollapseTool, onCloseMetadata, onNavigate, onShowNotes, onOpenTopic, pendingJump, onJumpApplied, pendingFolder, onFolderApplied, onShowLibrary, onTitles }: {
+export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapsed, storageDirectoryWidth, onStorageDirectoryWidthChange, onToggleStorageDirectory, onOpenDocument, onOpenTool, onCollapseTool, onCloseMetadata, onNavigate, onShowNotes, onOpenTopic, pendingJump, onJumpApplied, pendingFolder, onFolderApplied, onShowLibrary, onTitles }: {
   activeDocumentId: string | null
   activeTool: 'document' | StorageTool | null
   storageDirectoryCollapsed: boolean
+  storageDirectoryWidth: number
+  onStorageDirectoryWidthChange(width: number): void
   onToggleStorageDirectory(): void
   onOpenDocument(document: DocumentRecord): void
   onOpenTool(tool: StorageTool, document: DocumentRecord): void
@@ -46,7 +50,12 @@ export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapse
   onShowLibrary(): void
   onTitles(documents: DocumentRecord[]): void
 }) {
-  const directoryWidth=useDirectoryWidth()
+  const directoryPane=usePaneWidth({
+    spec:PANE_SPECS.storageDirectory,
+    side:'start',
+    value:storageDirectoryWidth,
+    onCommit:onStorageDirectoryWidthChange
+  })
   const [folders,setFolders]=useState<Folder[]>([])
   const [selectedFolder,setSelectedFolder]=useState(()=>{try{const id=localStorage.getItem('yorw-selected-folder');return !id||['all','none'].includes(id)?'root':id}catch{return 'root'}})
   const [folderRevision,setFolderRevision]=useState(0)
@@ -58,6 +67,8 @@ export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapse
   const [message, setMessage] = useState('正在加载文献…')
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [batchFolder, setBatchFolder] = useState('root')
   const [imports, setImports] = useState<ImportItem[]>([])
   const [managementOpen, setManagementOpen] = useState<Record<string, boolean>>({})
   const [parsersOpen, setParsersOpen] = useState<Record<string, boolean>>({})
@@ -72,7 +83,25 @@ export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapse
     void load(); const timer = setInterval(load, 1200)
     return () => { active = false; clearInterval(timer) }
   }, [onTitles])
+  useEffect(() => { setSelectedIds([]) }, [selectedFolder, query])
+  useEffect(() => { setSelectedIds(ids => ids.filter(id => documents.some(document => document.id === id))) }, [documents])
   const reading = activeDocumentId ? documents.find(document => document.id === activeDocumentId) ?? null : null
+  const folderOptions = [{id:'root',label:'根目录'},...folders.map(folder => ({id:folder.id,label:folderPath(folders,folder.id).map(item => item.name).join(' / ')}))]
+  async function moveSelected() {
+    const chosen = documents.filter(document => selectedIds.includes(document.id))
+    if (!chosen.length) return
+    setBusy(true)
+    try {
+      const folder = batchFolder === 'root' ? null : batchFolder
+      const result = await window.yorw.documents.library({action:'assign',value:{folder_id:folder,documents:Object.fromEntries(chosen.map(document => [document.id,document.version]))}})
+      if (!result.ok) { setMessage(explain(result.code)); return }
+      const label = folderOptions.find(option => option.id === batchFolder)?.label ?? '根目录'
+      setMessage(`已将 ${chosen.length} 篇文献移动到${label}。`)
+      setSelectedIds([])
+      const refreshed = await window.yorw.documents.list()
+      if (refreshed.ok) { setDocuments(refreshed.value.items); onTitles(refreshed.value.items) }
+    } catch { setMessage('移动失败，请重试。') } finally { setBusy(false) }
+  }
   function closeReading() {
     void window.yorw.documents.list().then(result => { if (result.ok) setDocuments(result.value.items) })
     onShowLibrary()
@@ -140,21 +169,27 @@ export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapse
     return <ReadingWorkspace key={reading.id} document={reading} onClose={closeReading} onExpand={tool => onOpenTool(tool, reading)} onResource={() => onOpenTool('metadata', reading)} jump={pendingJump?.documentId === reading.id ? pendingJump : undefined} onJumpApplied={onJumpApplied} />
   }
   const visible = filterDocuments(directDocuments(documents,selectedFolder), query)
-  return <div className={`storage-workspace${storageDirectoryCollapsed ? ' collapsed' : ''}`} style={{'--directory-width':`${directoryWidth.width}px`} as React.CSSProperties}>
-    {!storageDirectoryCollapsed && <aside className="storage-directory" aria-label="文献目录">
+  return <div className={`storage-workspace${storageDirectoryCollapsed ? ' collapsed' : ''}`} ref={directoryPane.containerRef}>
+    {!storageDirectoryCollapsed && <aside className="storage-directory" aria-label="文献目录" style={{width:directoryPane.width}}>
       <div className="storage-directory-header"><h2>文献目录</h2><span>{directDocuments(documents,selectedFolder).length} 篇</span></div>
       <LibraryDirectory documents={documents} folders={folders} busy={busy} selected={selectedFolder} onSelect={setSelectedFolder} onChange={()=>{setFolderRevision(v=>v+1);void window.yorw.documents.list().then(r=>{if(r.ok)setDocuments(r.value.items)})}} onOpen={onOpenDocument} onMetadata={d=>onOpenTool('metadata',d)} onEdit={d=>onOpenTool('metadata',d)} onRemove={d=>void remove(d)} onImport={()=>void importPdfs()}/>
 
     </aside>}
-    {!storageDirectoryCollapsed&&<DirectorySplitter width={directoryWidth.width} onResize={directoryWidth.update}/>}
+    {!storageDirectoryCollapsed&&<SplitPane label="调整文献目录宽度" pane={directoryPane}/>}
     <div className="storage-content">
-      <div className="storage-content-bar"><span>文献列表</span><button onClick={onToggleStorageDirectory}>{storageDirectoryCollapsed ? '展开目录' : '收起目录'}</button></div>
+      <div className="storage-content-bar"><span>文献列表</span><button onClick={onToggleStorageDirectory}>{storageDirectoryCollapsed ? <PanelLeftOpen size={15} aria-hidden="true"/> : <PanelLeftClose size={15} aria-hidden="true"/>}{storageDirectoryCollapsed ? '展开目录' : '收起目录'}</button></div>
       <div className="library-view">
         <p className="library-current-path">{['根目录',...folderPath(folders,selectedFolder).map(f=>f.name)].join(' / ')}</p>
       <div className="library-toolbar">
           <label className="library-search"><span>搜索文献</span><input aria-label="搜索文献" type="search" placeholder="搜索标题、文件名、作者、标签…" value={query} onChange={event => setQuery(event.target.value)} /></label>
           <span>{visible.length} 篇文献</span>
         </div>
+        {selectedIds.length>0&&<div className="library-batch" role="region" aria-label="批量操作">
+          <strong>已选 {selectedIds.length} 篇</strong>
+          <label>移动到<select aria-label="批量移动到文件夹" value={batchFolder} disabled={busy} onChange={event=>setBatchFolder(event.target.value)}>{folderOptions.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+          <button disabled={busy} onClick={()=>void moveSelected()}>移动</button>
+          <button className="ghost" disabled={busy} onClick={()=>setSelectedIds([])}>取消选择</button>
+        </div>}
         {message&&<p role="status">{message}</p>}
         {imports.length > 0 && <ImportResults items={imports} onOrganize={organize} onOpen={onOpenDocument} onDismiss={() => setImports([])} />}
         {loaded && !documents.length && <section className="library-empty card"><h2>从一篇论文开始</h2><p>导入 PDF、DOCX、DOC、Markdown 或纯文本，保存自己的研究材料。PDF 使用原文阅读器，其他格式使用原件预览。</p></section>}
@@ -163,11 +198,11 @@ export function Storage({ activeDocumentId, activeTool, storageDirectoryCollapse
           const parseStatus = document.parse_status
           const parsing = ['pending', 'running'].includes(document.extraction_status) || ['pending', 'running'].includes(parseStatus ?? '') || document.task?.status === 'running'
           const processor = reparseChoice[document.id] ?? 'builtin'
-          return <section key={document.id} className="document-row"><h2>{document.title || document.original_name}</h2><p className="file-name">{document.title&&document.title!==document.original_name?`${document.original_name} · `:''}{(document.format ?? 'pdf').toUpperCase()}</p><p>{document.authors.length ? document.authors.join('、') : '作者未知'} · {document.year ?? '年份未知'} · {document.format && document.format !== 'pdf' ? '结构化内容' : document.page_count === null ? '页数待解析' : `${document.page_count} 页`}</p><p><strong>{labels[document.extraction_status] ?? document.extraction_status}</strong>{document.task?.status === 'running' && document.task.progress !== null ? ` · ${Math.round(document.task.progress * 100)}%` : ''}</p>
+          return <section key={document.id} className={`document-row${selectedIds.includes(document.id)?' selected':''}`}><label className="document-select"><input type="checkbox" aria-label={`选择 ${document.title || document.original_name}`} checked={selectedIds.includes(document.id)} disabled={busy} onChange={event=>setSelectedIds(ids=>event.target.checked?[...ids,document.id]:ids.filter(id=>id!==document.id))}/></label><div className="document-row-body"><h2>{document.title || document.original_name}</h2><p className="file-name">{document.title&&document.title!==document.original_name?`${document.original_name} · `:''}{(document.format ?? 'pdf').toUpperCase()}</p><p className="document-meta">{document.authors.length ? document.authors.join('、') : '作者未知'} · {document.year ?? '年份未知'} · {document.format && document.format !== 'pdf' ? '结构化内容' : document.page_count === null ? '页数待解析' : `${document.page_count} 页`}</p><p className="document-state"><strong>{labels[document.extraction_status] ?? document.extraction_status}</strong>{document.task?.status === 'running' && document.task.progress !== null ? ` · ${Math.round(document.task.progress * 100)}%` : ''}</p>
             {parseStatus && parseStatus !== document.extraction_status && <p className="file-name">{parseStatus === 'running' ? '正在重新解析' : `上次解析：${parseLabels[parseStatus] ?? parseStatus}`}{parseStatus !== 'running' && document.parse_warning ? ` · ${explain(document.parse_warning)}` : ''}{parseStatus !== 'running' && ['ready', 'partial'].includes(document.extraction_status) ? '（继续使用上一可用版本）' : ''}</p>}
             {document.warning && <p className="warning">{explain(document.warning)}</p>}
             {document.parse_warnings?.length ? <p className="file-name">解析提示：{document.parse_warnings.slice(0, 2).map(item => explain(item.code)).join('；')}</p> : null}
-            <div className="document-actions"><button className="primary" disabled={busy} onClick={() => onOpenDocument(document)}>打开阅读</button><button disabled={busy} className={managementOpen[document.id] ? 'management-toggle active' : 'management-toggle'} aria-expanded={!!managementOpen[document.id]} aria-controls={`management-${document.id}`} onClick={() => setManagementOpen(previous => ({...previous, [document.id]: !previous[document.id]}))}>管理文献</button>{managementOpen[document.id] && <div className="document-management" id={`management-${document.id}`}><div className="document-management-actions"><button disabled={busy} onClick={() => onOpenTool('metadata', document)}>编辑元数据</button><button disabled={busy} onClick={() => onOpenTool('notes', document)}>笔记</button><button disabled={busy} onClick={() => onOpenTool('search', document)}>检索</button><button disabled={busy} onClick={() => onOpenTool('chat', document)}>问答</button><button disabled={busy} aria-expanded={!!parsersOpen[document.id]} aria-controls={`parsers-${document.id}`} onClick={() => setParsersOpen(previous => ({...previous, [document.id]: !previous[document.id]}))}>解析</button><button disabled={busy} className="danger" onClick={() => void remove(document)}>删除文献</button></div>{parsersOpen[document.id] && <div className="document-parser-actions" id={`parsers-${document.id}`}>{parsing ? <button disabled={busy} onClick={() => void cancel(document)}>停止解析</button> : <><select aria-label={`重新解析处理器 ${document.title || document.original_name}`} value={processor} disabled={busy} onChange={event => setReparseChoice(previous => ({ ...previous, [document.id]: event.target.value as 'builtin' | 'enhanced' }))}><option value="builtin">内置解析</option><option value="enhanced">增强解析（可选 Docling）</option></select><button disabled={busy} onClick={() => void reparse(document, processor)}>重新解析</button></>}{['failed', 'partial'].includes(document.extraction_status) && !parsing && <button disabled={busy} onClick={() => void retry(document)}>内置解析重试</button>}</div>}</div>}</div></section>
+            <div className="document-actions"><button className="primary" disabled={busy} onClick={() => onOpenDocument(document)}>打开阅读</button><button disabled={busy} className={managementOpen[document.id] ? 'management-toggle active' : 'management-toggle'} aria-expanded={!!managementOpen[document.id]} aria-controls={`management-${document.id}`} onClick={() => setManagementOpen(previous => ({...previous, [document.id]: !previous[document.id]}))}>管理文献</button>{managementOpen[document.id] && <div className="document-management" id={`management-${document.id}`}><div className="document-management-actions"><button disabled={busy} onClick={() => onOpenTool('metadata', document)}>编辑元数据</button><button disabled={busy} onClick={() => onOpenTool('notes', document)}>笔记</button><button disabled={busy} onClick={() => onOpenTool('search', document)}>检索</button><button disabled={busy} onClick={() => onOpenTool('chat', document)}>问答</button><button disabled={busy} aria-expanded={!!parsersOpen[document.id]} aria-controls={`parsers-${document.id}`} onClick={() => setParsersOpen(previous => ({...previous, [document.id]: !previous[document.id]}))}>解析</button><button disabled={busy} className="danger" onClick={() => void remove(document)}>删除文献</button></div>{parsersOpen[document.id] && <div className="document-parser-actions" id={`parsers-${document.id}`}>{parsing ? <button disabled={busy} onClick={() => void cancel(document)}>停止解析</button> : <><select aria-label={`重新解析处理器 ${document.title || document.original_name}`} value={processor} disabled={busy} onChange={event => setReparseChoice(previous => ({ ...previous, [document.id]: event.target.value as 'builtin' | 'enhanced' }))}><option value="builtin">内置解析</option><option value="enhanced">增强解析（可选 Docling）</option></select><button disabled={busy} onClick={() => void reparse(document, processor)}>重新解析</button></>}{['failed', 'partial'].includes(document.extraction_status) && !parsing && <button disabled={busy} onClick={() => void retry(document)}>内置解析重试</button>}</div>}</div>}</div></div></section>
         })}</div>
       </div>
     </div>

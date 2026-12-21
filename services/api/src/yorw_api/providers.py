@@ -33,32 +33,29 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 class ProbeError(Exception):
-    def __init__(self, code: str):
+    def __init__(self, code: str, **details):
+        super().__init__(code)
         self.code = code
+        self.details = details
 
 
 def probe(kind: str, config: dict, key: str, timeout: float = 15) -> dict:
+    if kind == 'chat':
+        from .model_gateway import complete_text
+        complete_text(config, key, [{'role': 'user', 'content': 'Reply OK.'}], timeout=timeout)
+        return {'ok': True, 'code': 'CONNECTED'}
     if not key:
         raise ProbeError("KEY_MISSING")
-    payload = {"model": config["model"]}
-    payload.update({"messages": [{"role": "user", "content": "Reply OK."}], "stream": False} if kind == "chat" else {"input": ["Yorw connection test"], "encoding_format": "float"})
+    payload = {"model": config["model"], "input": ["Yorw connection test"], "encoding_format": "float"}
     if kind == 'embedding' and urlsplit(config['base_url']).hostname == 'open.bigmodel.cn':
         payload.pop('encoding_format', None)
-    if kind == "chat" and urlsplit(config["base_url"]).hostname == "api.deepseek.com":
-        payload.update({"thinking": {"type": "disabled"}, "max_tokens": 32})
-    path = "/chat/completions" if kind == "chat" else "/embeddings"
-    request = urllib.request.Request(config["base_url"] + path, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+    request = urllib.request.Request(config["base_url"] + "/embeddings", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     try:
         with urllib.request.build_opener(NoRedirect).open(request, timeout=timeout) as response:
             body = response.read(2_000_001)
         if len(body) > 2_000_000:
             raise ProbeError("RESPONSE_TOO_LARGE")
         data = json.loads(body)
-        if kind == "chat":
-            content = data["choices"][0]["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError()
-            return {"ok": True, "code": "CONNECTED"}
         vector = data["data"][0]["embedding"]
         if not isinstance(vector, list) or not vector or not all(type(x) in (int, float) and math.isfinite(x) for x in vector):
             raise ValueError()

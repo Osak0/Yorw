@@ -1,0 +1,1425 @@
+{
+  "A": {
+    "summary": {
+      "schema_estimate": 218,
+      "requests": 23,
+      "median_adapter_ms": 2671.0,
+      "route_matches": 2,
+      "doi": {
+        "hit": 0.75,
+        "rr": 0.75,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      "title": {
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      "keywords": {
+        "hit": 1,
+        "rr": 0.8889,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      "mismatch": {
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      }
+    },
+    "cases": [
+      {
+        "n": 1,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 3265.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 2,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2735.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 3,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2640.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 4,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 3110.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 5,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 3031.0,
+        "hit": 0,
+        "rr": 0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 6,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2765.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 7,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2719.0,
+        "hit": 0,
+        "rr": 0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 8,
+        "kind": "doi",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2656.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 9,
+        "kind": "title",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2610.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 10,
+        "kind": "title",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2734.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 11,
+        "kind": "title",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2672.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 12,
+        "kind": "title",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2688.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 13,
+        "kind": "title",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2671.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 14,
+        "kind": "title",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2782.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 15,
+        "kind": "keywords",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2609.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 16,
+        "kind": "keywords",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2641.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 17,
+        "kind": "keywords",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2640.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 18,
+        "kind": "keywords",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2657.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 19,
+        "kind": "keywords",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2671.0,
+        "hit": 1,
+        "rr": 0.3333333333333333,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 20,
+        "kind": "keywords",
+        "action": "web_search",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2641.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 21,
+        "kind": "mismatch",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 22,
+        "kind": "mismatch",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 23,
+        "kind": "mismatch",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 24,
+        "kind": "mismatch",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 25,
+        "kind": "negative",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2641.0
+      },
+      {
+        "n": 26,
+        "kind": "negative",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2781.0
+      },
+      {
+        "n": 27,
+        "kind": "negative",
+        "action": "web_search",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2641.0
+      },
+      {
+        "n": 28,
+        "kind": "route",
+        "action": "search_local",
+        "expected": "search_local"
+      },
+      {
+        "n": 29,
+        "kind": "route",
+        "action": "web_search",
+        "expected": "web_search"
+      },
+      {
+        "n": 30,
+        "kind": "route",
+        "action": "web_search",
+        "expected": "search_papers"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "web_fetch",
+          "description": "Fetch one public URL, after user approval. Only a returned W citation can be used as web evidence.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 1500
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_search",
+          "description": "Search public webpages using a short query, after user approval. Results are leads and cannot be cited.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "maxLength": 250
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ]
+  },
+  "B": {
+    "summary": {
+      "schema_estimate": 279,
+      "requests": 21,
+      "median_adapter_ms": 2141.0,
+      "route_matches": 29,
+      "doi": {
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0.875,
+        "year": 0.875,
+        "venue": 0.875
+      },
+      "title": {
+        "hit": 0.8333,
+        "rr": 0.75,
+        "doi": 0.8333,
+        "authors": 0.8333,
+        "year": 0.6667,
+        "venue": 0.6667
+      },
+      "keywords": {
+        "hit": 0.8333,
+        "rr": 0.75,
+        "doi": 0.8333,
+        "authors": 0.6667,
+        "year": 0.6667,
+        "venue": 0.6667
+      },
+      "mismatch": {
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0.75,
+        "year": 1,
+        "venue": 1
+      }
+    },
+    "cases": [
+      {
+        "n": 1,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 859.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 2,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 1750.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 3,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2157.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 4,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2203.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 5,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 1781.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 6,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2141.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 7,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 1734.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 8,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "adapter_ms": 2156.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 9,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2078.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 10,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2329.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 11,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 1921.0,
+        "hit": 0,
+        "rr": 0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 12,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2079.0,
+        "hit": 1,
+        "rr": 0.5,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 13,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2750.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 14,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2281.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 15,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2547.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 16,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2203.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 17,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2125.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 18,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2265.0,
+        "hit": 0,
+        "rr": 0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 19,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2079.0,
+        "hit": 1,
+        "rr": 0.5,
+        "doi": 1,
+        "authors": 1,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 20,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "adapter_ms": 2203.0,
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 21,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 22,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 23,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 24,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 25,
+        "kind": "negative",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "not_indexed",
+        "adapter_ms": 1750.0
+      },
+      {
+        "n": 26,
+        "kind": "negative",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "INVALID_ARGUMENT"
+      },
+      {
+        "n": 27,
+        "kind": "negative",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "INVALID_ARGUMENT"
+      },
+      {
+        "n": 28,
+        "kind": "route",
+        "action": "search_local",
+        "expected": "search_local"
+      },
+      {
+        "n": 29,
+        "kind": "route",
+        "action": null,
+        "expected": "web_search"
+      },
+      {
+        "n": 30,
+        "kind": "route",
+        "action": "search_papers",
+        "expected": "search_papers"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "lookup_doi",
+          "description": "Verify one DOI in Crossref. A missing record does not disprove publication.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "doi": {
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "doi"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "search_papers",
+          "description": "Search Crossref bibliographic metadata by public title or keywords. Not full text.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 250
+              },
+              "year_from": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 9999
+              },
+              "year_to": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 9999
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "default": 5
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "query"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "C": {
+    "summary": {
+      "schema_estimate": 497,
+      "requests": 0,
+      "median_adapter_ms": null,
+      "route_matches": 30,
+      "doi": {
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0.875,
+        "year": 0.875,
+        "venue": 0.875
+      },
+      "title": {
+        "hit": 0.8333,
+        "rr": 0.75,
+        "doi": 0.8333,
+        "authors": 0.8333,
+        "year": 0.6667,
+        "venue": 0.6667
+      },
+      "keywords": {
+        "hit": 0.8333,
+        "rr": 0.75,
+        "doi": 0.8333,
+        "authors": 0.6667,
+        "year": 0.6667,
+        "venue": 0.6667
+      },
+      "mismatch": {
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0.75,
+        "year": 1,
+        "venue": 1
+      }
+    },
+    "cases": [
+      {
+        "n": 1,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 2,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 3,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 4,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 5,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 6,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 7,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 8,
+        "kind": "doi",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 9,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 10,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 11,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 0,
+        "rr": 0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 12,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 0.5,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 13,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 14,
+        "kind": "title",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 15,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 16,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 17,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 18,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 0,
+        "rr": 0,
+        "doi": 0,
+        "authors": 0,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 19,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 0.5,
+        "doi": 1,
+        "authors": 1,
+        "year": 0,
+        "venue": 0
+      },
+      {
+        "n": 20,
+        "kind": "keywords",
+        "action": "search_papers",
+        "expected": "search_papers",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 21,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 22,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 23,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 0,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 24,
+        "kind": "mismatch",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "ok",
+        "hit": 1,
+        "rr": 1.0,
+        "doi": 1,
+        "authors": 1,
+        "year": 1,
+        "venue": 1
+      },
+      {
+        "n": 25,
+        "kind": "negative",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "not_indexed"
+      },
+      {
+        "n": 26,
+        "kind": "negative",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "INVALID_ARGUMENT"
+      },
+      {
+        "n": 27,
+        "kind": "negative",
+        "action": "lookup_doi",
+        "expected": "lookup_doi",
+        "state": "INVALID_ARGUMENT"
+      },
+      {
+        "n": 28,
+        "kind": "route",
+        "action": "search_local",
+        "expected": "search_local"
+      },
+      {
+        "n": 29,
+        "kind": "route",
+        "action": "web_search",
+        "expected": "web_search"
+      },
+      {
+        "n": 30,
+        "kind": "route",
+        "action": "search_papers",
+        "expected": "search_papers"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "lookup_doi",
+          "description": "Verify one DOI in Crossref. A missing record does not disprove publication.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "doi": {
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "doi"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "search_papers",
+          "description": "Search Crossref bibliographic metadata by public title or keywords. Not full text.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 250
+              },
+              "year_from": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 9999
+              },
+              "year_to": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 9999
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "default": 5
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "query"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_fetch",
+          "description": "Fetch one public URL, after user approval. Only a returned W citation can be used as web evidence.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 1500
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_search",
+          "description": "Search public webpages using a short query, after user approval. Results are leads and cannot be cited.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "maxLength": 250
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ]
+  }
+}

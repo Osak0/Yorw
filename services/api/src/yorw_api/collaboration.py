@@ -60,6 +60,39 @@ class Decision(BaseModel):
     selected: list[str] = Field(default_factory=list, max_length=20)
 
 
+def selection_evidence(operations, sources, selected, folders):
+    """Bind each group to evidence from its own linked attachments."""
+    allowed = {row['id'] for row in selected}
+    evidence = {s['citation']: s.get('document_id') for s in sources if s['kind']=='document'}
+    if folders or not evidence or not set(evidence.values()) <= allowed:
+        raise HTTPException(409, detail='SELECTION_EVIDENCE_REQUIRED')
+    groups = {}
+    citations = {}
+    for op in operations:
+        key = op['key']
+        refs = re.findall(r'\[(S[0-9]+)\]', op['reason'])
+        if not set(refs) <= evidence.keys():
+            raise HTTPException(422, detail='INVALID_CITATION')
+        if op['action']=='create_topic' and not op['owner']:
+            groups['$'+key] = []
+        elif (op['action']=='link' and op['first_kind']=='document' and op['second_kind']=='topic'
+              and op['second'] in groups and op['first'] in allowed):
+            matching = [ref for ref, doc in evidence.items() if doc==op['first']]
+            if not matching or not set(refs) <= set(matching):
+                raise HTTPException(409, detail='SELECTION_EVIDENCE_REQUIRED')
+            citations[key] = refs or matching
+            groups[op['second']].extend(matching)
+        else:
+            raise HTTPException(409, detail='OUT_OF_SCOPE')
+    for group, matching in groups.items():
+        op = next(item for item in operations if '$'+item['key']==group)
+        refs = re.findall(r'\[(S[0-9]+)\]', op['reason'])
+        if not matching or not set(refs) <= set(matching):
+            raise HTTPException(409, detail='SELECTION_EVIDENCE_REQUIRED')
+        citations[op['key']] = refs or matching
+    return citations
+
+
 class Collaboration:
     def __init__(self, library):
         self.library, self.db = library, library.db
@@ -101,8 +134,22 @@ class Collaboration:
             memory = ResearchMemory(self.library)
             if not memory.history_allowed(tid, row['session_id']): raise HTTPException(409, detail='PROPOSAL_STALE')
             from .providers import ProbeError
-            try: tools = ResearchTools(self.library, scope)
+            request = json.loads(row['request_json'])
+            selected = request.get('selected_documents', [])
+            try: tools = ResearchTools(self.library, scope, selected=request.get('selected_document_ids', []))
             except ProbeError: raise HTTPException(409, detail='PROPOSAL_STALE') from None
+            if scope['mode']=='document':
+                anchor, *extras = tools.initial['documents']
+                if (anchor['extraction_version'] != request.get('document_context')
+                        or extras != selected):
+                    raise HTTPException(409, detail='MATERIAL_CHANGED')
+                # Use the same evidence and adoption checks as explicit Garden attachments.
+                selected = tools.initial['documents']
+            if selected:
+                if tools.initial['documents'] != selected:
+                    raise HTTPException(409, detail='MATERIAL_CHANGED')
+                return {'mode':scope['mode'], 'scope':tools.initial, 'selection':selected, 'memory':{}, 'request_scope':scope,
+                        'session_version':row['session_version']}
             keys = ['global'] + [t['id'] for t in tools.initial['topics']]
             return {'mode': scope.get('mode', 'workspace'),
                     'session_version': row['session_version'], 'scope': tools.initial,
@@ -155,12 +202,18 @@ class Collaboration:
         return {**{key: value for key, value in context.items() if key not in ('scope', 'mode')},
                 'scope': signature, 'mode': mode}
 
+    def source_reader(self, origin):
+        scope = self.origin_scope(origin)
+        selected = []
+        if scope['mode']=='document' and origin.get('task_id'):
+            row = self.rows('SELECT request_json FROM research_tasks WHERE id=?',(origin['task_id'],))[0]
+            selected = json.loads(row['request_json']).get('selected_document_ids', [])
+        return ResearchTools(self.library,scope,selected=selected)
+
     def valid_sources(self, sources, origin):
         if not sources: return
-        scope = {'mode': 'workspace'}
-        if origin.get('task_id'):
-            scope = json.loads(self.rows('SELECT scope_json FROM research_sessions WHERE id=(SELECT session_id FROM research_tasks WHERE id=?)', (origin['task_id'],))[0]['scope_json'])
-        tools = ResearchTools(self.library, scope)
+        try: tools = self.source_reader(origin)
+        except ProbeError: raise HTTPException(409, detail='SOURCE_UNAVAILABLE') from None
         if not all(tools.available(s) for s in sources): raise HTTPException(409, detail='SOURCE_UNAVAILABLE')
 
     def preview(self, value, *, sources=None, rewrite_allowed=False):
@@ -190,6 +243,8 @@ class Collaboration:
                         text=source.pop('text')[:1800]
                         sources.append({**source,'text':text,'start':0,'hash':digest(text),'citation':'S'+str(len(sources)+1)})
             self.valid_sources(sources, origin)
+            selection = context.get('selection')
+            citations = selection_evidence(specs, sources, selection, requested) if selection else {}
             folders = self.folder_snapshots(value.dependencies, origin)
             question = self.rows('SELECT question FROM research_tasks WHERE id=?', (origin['task_id'],))[0]['question'] if value.task_id else ''
             can_rewrite = rewrite_allowed or bool(re.search(r'重写|替换|rewrite|replace', question, re.I))
@@ -253,7 +308,7 @@ class Collaboration:
                 if len(after) > 200000: raise HTTPException(422, detail='CONTEXT_TOO_LARGE')
                 op.update(depends_on=list(dict.fromkeys(d for d in deps if d)), before_body=before,
                           after_body=after, owner_title=owner_title,
-                          source_citations=[f'S{index+offset}' for index in range(1,len(sources)+1)],
+                          source_citations=citations.get(op['key']) or [f'S{index+offset}' for index in range(1,len(sources)+1)],
                           source_offset=offset,
                           diff='\n'.join(difflib.unified_diff(before.splitlines(), after.splitlines(), fromfile='当前', tofile='建议',lineterm='')),
                           object_id=str(uuid4()) if op['action'].startswith('create_') else op['target'])
@@ -278,6 +333,10 @@ class Collaboration:
         if detail and item['stale']:
             try: item['conflict_objects'] = self.conflict_objects(item, guards)
             except Exception: item['conflict_objects'] = []
+        context = guards.get('context', {})
+        item['selected_documents'] = context.get('selection', [])
+        if item['selected_documents']:
+            item['request_scope'] = context['request_scope']
         item.pop('guards')
         item['dependencies'] = [{'folder_id': folder['folder_id'], 'name': folder['name'],
                                  'path': folder['path'], 'version': folder['version'],
@@ -308,12 +367,16 @@ class Collaboration:
         except HTTPException: context = {}
         if self.scope_signature(context) != self.scope_signature(guards.get('context') or {}):
             add('context', None, '研究范围或研究背景', 'context_changed')
-        try: tools = ResearchTools(self.library, self.origin_scope(item['origin']))
+        try: tools = self.source_reader(item['origin'])
         except Exception: tools = None
         if tools:
             for source in item.get('sources') or []:
                 if not tools.available(source):
                     add(source.get('kind'), source.get('object_id'), source.get('title'), 'source_unavailable')
+        for doc in guards.get('context', {}).get('selection', []):
+            current = self.rows('SELECT version,parse_version,extraction_version FROM documents WHERE id=? AND deleted_at IS NULL', (doc['id'],))
+            if not current or any(doc[k]!=v for k,v in current[0].items()):
+                add('document', doc['id'], doc['original_name'], 'object_changed')
         for guard in guards.get('objects', []):
             try: current = self.guard(guard['kind'], guard['id'])
             except HTTPException: current = None

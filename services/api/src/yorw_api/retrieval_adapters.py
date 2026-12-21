@@ -1,7 +1,9 @@
 """Replaceable derived indexes; adapters never own original text or scope."""
+import json
 from typing import Protocol
 
 import numpy as np
+from .providers import ProbeError
 
 
 class LexicalRetriever(Protocol):
@@ -20,7 +22,7 @@ class SQLiteLexicalRetriever:
 class VectorIndex(Protocol):
     def load(self, config_hash: str, allowed: set[str]) -> dict: ...
     def write(self, conn, identity, config_hash, vector): ...
-    def query(self, vectors, query, allowed, limit=40) -> list[str]: ...
+    def similarities(self, vectors, query, allowed) -> dict[str, float]: ...
     def delete(self, conn, identities): ...
     def rebuild(self, conn, config_hash): ...
     def current(self, identity, config_hash): ...
@@ -30,13 +32,29 @@ class SQLiteNumpyVectorIndex:
     def __init__(self, library): self.library = library
 
     def load(self, config_hash, allowed):
-        return {r['segment_id']:np.frombuffer(r['vector'],dtype='<f4') for r in self.library.rows('SELECT * FROM knowledge_vectors WHERE config_hash=?',(config_hash,)) if r['segment_id'] in allowed}
+        rows = self.library.rows('SELECT segment_id,vector FROM knowledge_vectors WHERE config_hash=? '
+                                 'AND segment_id IN (SELECT value FROM json_each(?))',
+                                 (config_hash, json.dumps(list(allowed))))
+        return {r['segment_id']:np.frombuffer(r['vector'],dtype='<f4') for r in rows}
 
     def write(self, conn, identity, config_hash, vector):
         conn.execute('INSERT OR REPLACE INTO knowledge_vectors VALUES(?,?,?,?)',(identity,config_hash,len(vector),vector.tobytes()))
 
+    def similarities(self, vectors, query, allowed):
+        scores = {}
+        for identity in allowed:
+            vector = vectors.get(identity)
+            if vector is None or len(vector) != len(query):
+                raise ProbeError('DIMENSION_CHANGED')
+            score = float(np.dot(vector, query))
+            if not np.isfinite(score):
+                raise ProbeError('INVALID_RESPONSE')
+            scores[identity] = max(-1., min(1., score))
+        return scores
+
     def query(self, vectors, query, allowed, limit=40):
-        return sorted((i for i in allowed if i in vectors and len(vectors[i])==len(query)),key=lambda i:(-float(np.dot(vectors[i],query)),i))[:limit]
+        scores = self.similarities(vectors, query, allowed.intersection(vectors))
+        return sorted(scores, key=lambda i: (-scores[i], i))[:limit]
 
     def delete(self, conn, identities):
         conn.executemany('DELETE FROM knowledge_vectors WHERE segment_id=?',[(i,) for i in identities])

@@ -36,13 +36,12 @@ class ToolTurn:
         self.size += len(json.dumps(delta, ensure_ascii=False).encode())
         if self.size > self.max_bytes:
             raise ProbeError("RESPONSE_TOO_LARGE")
-        for key, value in delta.items():
-            if key in ("role", "tool_calls") or value is None:
-                continue
-            if isinstance(value, str):
-                self.message[key] = self.message.get(key, "") + value
-            else:
-                self.message[key] = copy.deepcopy(value)
+        for key in ('content', 'reasoning_content'):
+            value = delta.get(key)
+            if value is not None:
+                if not isinstance(value, str):
+                    raise ProbeError('INVALID_TOOL_STREAM')
+                self.message[key] = self.message.get(key, '') + value
         parts = delta.get("tool_calls") or []
         if not isinstance(parts, list):
             raise ProbeError("INVALID_TOOL_STREAM")
@@ -115,4 +114,6 @@ class ToolTurn:
             parsed.append(ToolCall(call["id"], name, arguments, value, fault))
         if calls:
             self.message["tool_calls"] = calls
+            if not self.message['content']:
+                self.message['content'] = None
         return copy.deepcopy(self.message), parsed

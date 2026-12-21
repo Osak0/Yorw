@@ -3,7 +3,7 @@ import {hasMetadataDraft} from './MetadataEditor'
 import React,{useEffect,useState} from 'react'
 import type {EnrichmentDecision,EnrichmentSettings,EnrichmentView,ReaderTarget,DocumentBlock} from '../shared/status'
 
-const errors:Record<string,string>={ENRICHMENT_EMPTY:'模型返回了全空元数据，未保存为空结果；请重试。',ENRICHMENT_RESPONSE_INVALID:'模型响应不是可用的 JSON 对象，请核对模型配置后重试。',ENRICHMENT_SCHEMA_INVALID:'模型返回的字段格式不符合要求，请展开失败详情查看字段。',ENRICHMENT_EVIDENCE_INVALID:'模型返回了未提供的原文块编号；结果未保存，请重试。',ENRICHMENT_FAILED:'整理处理失败，已有资料未修改。',OUTPUT_TRUNCATED:'模型输出被截断，结果未保存，请重试。',NETWORK_ERROR:'模型服务连接失败，请检查网络后重试。',AUTH_FAILED:'模型服务认证失败，请检查聊天模型密钥。',RATE_LIMITED:'模型服务暂时限流，请稍后重试。',CONFIG_MISSING:'请先在 House 配置聊天模型。',KEY_MISSING:'请先在 House 保存聊天模型密钥。',CONFIG_CHANGED:'模型配置已改变，请重试。',MATERIAL_CHANGED:'文献或资料已变化，请重新生成。',DOCUMENT_TOO_LARGE:'文献超出本轮整理预算，原件阅读与检索仍可使用。',INVALID_RESPONSE:'模型返回的资料结构或来源无效，请重试。',CONFIG_CONFLICT:'设置已被修改，请刷新后重试。'}
+const errors:Record<string,string>={ENRICHMENT_EMPTY:'模型返回了全空元数据，未保存为空结果；请重试。',ENRICHMENT_RESPONSE_INVALID:'模型响应不是可用的 JSON 对象，请核对模型配置后重试。',ENRICHMENT_SCHEMA_INVALID:'模型返回的字段格式不符合要求，请展开失败详情查看字段。',ENRICHMENT_EVIDENCE_INVALID:'模型返回了未提供的原文块编号；结果未保存，请重试。',ENRICHMENT_FAILED:'整理处理失败，已有资料未修改。',OUTPUT_TRUNCATED:'模型输出被截断，结果未保存，请重试。',NETWORK_ERROR:'模型服务连接失败，请检查网络后重试。',AUTH_FAILED:'模型服务认证失败，请检查文献整理模型的密钥。',RATE_LIMITED:'模型服务暂时限流，请稍后重试。',CONFIG_MISSING:'请先在 House → 研究助理模型选择文献整理与笔记优化模型。',KEY_MISSING:'请先在 House → 研究助理模型保存对应密钥。',CONFIG_CHANGED:'模型配置已改变，请重试。',MATERIAL_CHANGED:'文献或资料已变化，请重新生成。',DOCUMENT_TOO_LARGE:'文献超出本轮整理预算，原件阅读与检索仍可使用。',INVALID_RESPONSE:'模型返回的资料结构或来源无效，请重试。',CONFIG_CONFLICT:'设置已被修改，请刷新后重试。'}
 export function EnrichmentSettingsPanel(){
  const [saved,setSaved]=useState<EnrichmentSettings|null>(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
  useEffect(()=>{let live=true;void window.yorw.enrichment.settings().then(r=>{if(live&&r.ok)setSaved(r.value)}).catch(()=>{if(live)setNotice('设置加载失败。')});return()=>{live=false}},[])
@@ -13,7 +13,7 @@ export function EnrichmentSettingsPanel(){
   try{const result=await window.yorw.enrichment.save({...saved,enabled});if(result.ok){setSaved(result.value);setNotice(enabled?'已授权：后续新导入文献解析后自动整理。':'已关闭自动整理，并停止尚未完成的整理任务。')}else setNotice(errors[result.code]??'设置未保存。')}
   catch{setNotice('设置未保存，请重试。')}finally{setBusy(false)}
  }
- return <section className="provider"><h2>导入后自动整理</h2><p>开启即授权将新导入文献的已解析文字发送到你配置的聊天模型，可能产生费用。提取文献元数据并推荐已有文献与专题，不修改人工资料，不自动关联专题。关闭后仍可手动整理；重启不自动重发失败或中断任务。</p><label className="check"><input aria-label="自动整理新文献" type="checkbox" checked={saved?.enabled??false} disabled={!saved||busy} onChange={e=>void save(e.target.checked)}/>授权并自动整理新导入文献</label><p role="status">{notice}</p></section>
+ return <section className="provider"><h2>导入后自动整理</h2><p>开启即授权将新导入文献的已解析文字发送到你配置的文献整理模型，可能产生费用。提取文献元数据并推荐已有文献与专题，不修改人工资料，不自动关联专题。关闭后仍可手动整理；重启不自动重发失败或中断任务。</p><label className="check"><input aria-label="自动整理新文献" type="checkbox" checked={saved?.enabled??false} disabled={!saved||busy} onChange={e=>void save(e.target.checked)}/>授权并自动整理新导入文献</label><p role="status">{notice}</p></section>
 }
 
 const display = (value: unknown): string => Array.isArray(value) ? value.map(v=>typeof v==='object'&&v ? `${v.title ?? ''}${v.reason ? '：'+v.reason : ''}` : String(v)).join('、') || '未填写' : String(value ?? '未填写')
@@ -51,7 +51,7 @@ export function EnrichmentPanel({id,onNavigate,onChanged}:{id:string;onNavigate(
   void act(()=>window.yorw.enrichment.apply({id,enrichment_id:item.id,version:view.document_version,operations,relation_snapshot:view.relation_snapshot}),mode==='append'?'已全部添加可用建议。':'已全部替换可用建议。')
  }
  return <section className="resource-section enrichment-panel" aria-label="AI 文献整理" data-enrichment-id={item?.id}><h3>AI 辅助文献整理</h3>
- <p className="resource-hint">将原文和当前元数据发送到聊天模型，可能产生费用。生成记录可保留；核对后采纳到统一元数据，不能替代原文证据。</p>
+ <p className="resource-hint">将原文和当前元数据发送到文献整理模型，可能产生费用。生成记录可保留；核对后采纳到统一元数据，不能替代原文证据。</p>
  <div className="actions"><button disabled={busy||running} onClick={()=>void act(()=>window.yorw.enrichment.generate(id),'已创建整理任务。',true)}>{item?'重新生成':'生成 / 重试'}</button>{running&&<button disabled={busy} onClick={()=>void act(()=>window.yorw.enrichment.cancel(id),'已停止任务；已有结果保留。')}>停止整理</button>}</div>
  {view?.task&&<><p role="status">最近整理任务：{({queued:'等待执行',running:'正在整理',succeeded:'已完成',failed:'失败',cancelled:'已取消',interrupted:'已中断'} as Record<string,string>)[view.task.status]??view.task.status}{view.task.error?` · ${errors[view.task.error.code]??'处理未完成，请查看失败详情。'}`:''}</p>{view.task.error&&<details><summary>失败详情</summary><p>{view.task.error.code} · {view.task.error.phase??view.task.stage}</p>{!!view.task.error.fields?.length&&<p>相关字段：{view.task.error.fields.join('、')}</p>}</details>}</>}
  {!!view?.history.length&&<label>生成记录<select aria-label="AI 生成记录" disabled={busy} value={item?.id??''} onChange={e=>{setSelected(Number(e.target.value));setNotice('')}}>{view.history.map(h=><option key={h.id} value={h.id}>#{h.id} · {new Date(h.created_at).toLocaleString()} · 原文 v{h.extraction_version}{h.hidden?' · 已隐藏':''}</option>)}</select></label>}

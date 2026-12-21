@@ -24,7 +24,7 @@ def test_memory_http_compression_pause_export_and_restart(frozen,tmp_path):
     workspace=tmp_path/'workspace';topic=str(uuid4());pid=str(uuid4())
     try:
         with running(frozen,workspace) as (request,upload):
-            assert request('/v1/health')['schema_version']==31
+            assert request('/v1/health')['schema_version']==40
             request('/v1/topics','POST',{'id':topic,'title':'Owned research','parent_id':None})
             request('/v1/providers/profiles/'+pid,'PUT',{'name':'Owned memory fixture','provider':'compatible','base_url':f'http://127.0.0.1:{server.server_port}','model':'owned','version':0})
             settings=request('/v1/research-memory/preferences')
@@ -52,3 +52,27 @@ def test_memory_http_compression_pause_export_and_restart(frozen,tmp_path):
             assert request('/v1/research-memory/pending')['items']==[]
             assert len(calls)==1
     finally:server.shutdown();server.server_close()
+
+
+def test_memory_http_view_filters_and_validation(tmp_path):
+    import urllib.error
+    from test_search_service import running
+    with running(False,tmp_path/'workspace') as (request,upload):
+        first=upload(b'First owned memory fixture evidence',filename='first.txt',media_type='text/plain')
+        second=upload(b'Second owned memory fixture other',filename='second.txt',media_type='text/plain')
+        view=request('/v1/research-memory/global')
+        assert {item['id'] for item in view['documents']}=={first,second}
+        assert view['document_id'] is None and view['query']==''
+        filtered=request('/v1/research-memory/global?q=owned%20memory&document_id='+first)
+        assert filtered['query']=='owned memory' and filtered['document_id']==first
+        assert filtered['content_version']==view['content_version']
+        assert filtered['markdown']==view['markdown']
+        with pytest.raises(urllib.error.HTTPError) as error:
+            request('/v1/research-memory/global?document_id='+str(uuid4()))
+        assert error.value.code==404
+        with pytest.raises(urllib.error.HTTPError) as error:
+            request('/v1/research-memory/global?document_id=not-a-uuid')
+        assert error.value.code==422
+        with pytest.raises(urllib.error.HTTPError) as error:
+            request('/v1/research-memory/global?q='+'x'*201)
+        assert error.value.code==422

@@ -18,6 +18,8 @@ from test_library import library
 
 @pytest.fixture
 def search(library):
+    with library.db.write() as conn:
+        conn.execute('UPDATE ai_preferences SET semantic_enabled=1,semantic_decided=1')
     service = Search(library)
     yield service
     service.close()

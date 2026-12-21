@@ -10,8 +10,10 @@ extraResources:
     to: backend/yorw-api
   - from: ../../docs/user-guide.md
     to: help/user-guide.md
-  - from: ../../docs/releases/v0.4.0.md
-    to: help/releases/v0.4.0.md
+  - from: ../../docs/releases/v1.0.0.md
+    to: help/releases/v1.0.0.md
+  - from: ../../docs/examples/evidence-audit/SKILL.md
+    to: help/examples/evidence-audit/SKILL.md
 win:
   target: nsis
   artifactName: Yorw-Setup-${version}-${arch}.${ext}

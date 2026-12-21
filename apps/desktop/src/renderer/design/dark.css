@@ -1,0 +1,24 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #181b22;
+  --surface: #20242d;
+  --sidebar: #1c2028;
+  --ink: #e3e7ef;
+  --muted: #aab6ca;
+  --accent: #8eabff;
+  --on-accent: #101b35;
+  --accent-hover: #a5bcff;
+  --line: #394351;
+  --control-line: #596779;
+  --selected: #303f60;
+  --hover: #2b3341;
+  --success: #82d7a2;
+  --warning: #ffcc7d;
+  --warning-bg: #49371e;
+  --danger: #ff949e;
+  --danger-bg: #482930;
+  --disabled: #919caf;
+  --focus: #a7c0ff;
+  --scrim: #02071299;
+  --shadow: #00000055;
+}

@@ -60,10 +60,13 @@ export class Backend {
       await this.stop()
     }
   }
-  async request(path: string, method = 'GET', body?: unknown, key?: string, credentials?:{chat:{key:string;version:number};embedding:{key:string;version:number}}): Promise<any> {
+  async request(path: string, method = 'GET', body?: unknown, key?: string, credentials?:{chat:{key:string;version:number;profile_id?:string};embedding:{key:string;version:number}}, web?:{version:number;key:string}): Promise<any> {
     if (this.status.state !== 'ready') throw new Error('BACKEND_NOT_READY')
     const response = await fetch(`http://127.0.0.1:${this.port}${path}`, {
-      method, headers: { Authorization: `Bearer ${this.token}`, ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(key ? { 'X-Provider-Key': key } : {}), ...(credentials?{'X-Chat-Key':credentials.chat.key,'X-Embedding-Key':credentials.embedding.key,'X-Chat-Version':String(credentials.chat.version),'X-Embedding-Version':String(credentials.embedding.version)}:{}) },
+      method, headers: {
+        ...(credentials?.chat.profile_id ? {'X-Chat-Profile':credentials.chat.profile_id} : {}),
+        ...(web && path==='/v1/research/ask'?{'X-Research-Web-Version':String(web.version),'X-Research-Web-Key':web.key}:{}),
+        Authorization: `Bearer ${this.token}`, ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(key ? { 'X-Provider-Key': key } : {}), ...(credentials?{'X-Chat-Key':credentials.chat.key,'X-Embedding-Key':credentials.embedding.key,'X-Chat-Version':String(credentials.chat.version),'X-Embedding-Version':String(credentials.embedding.version)}:{}) },
       body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body), signal: AbortSignal.timeout(path === '/v1/parsers/test' || path.endsWith('/reparse') ? 90000 : 20000)
     })
     if (!response.ok) {

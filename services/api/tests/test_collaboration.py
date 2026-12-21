@@ -1,6 +1,7 @@
 """Formal adoption gates A01-A06 with owned fixtures, no external model or user DB."""
 from uuid import uuid4
 import json
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 from fastapi import HTTPException
 from test_library import library
@@ -220,7 +221,7 @@ def test_research_tool_proposes_only_then_explicitly_adopts(library):
             raw={'operations':[op('note','create_note',owner=owner,title='Research idea',body_md='Candidate hypothesis only.').model_dump()]}
             value=validators[name](raw)
             return {'role':'assistant','content':'','tool_calls':[{'id':'owned-proposal','type':'function','function':{'name':name,'arguments':json.dumps(raw)}}]},[('owned-proposal',name,value)],None
-        assert json.loads(tools[-1]['content'])['status']=='pending'
+        assert decode_tool_result(tools[-1]['content'])['status']=='pending'
         return {'role':'assistant','content':'已生成预览，请选择采纳。'},[],None
     research=Research(library,model)
     try:
@@ -249,7 +250,7 @@ def test_28_upgrade_backup_repeat_and_immutable_history(tmp_path):
     before=db.connection.execute('SELECT * FROM revisions').fetchall();lib.close();db.close()
     for _ in range(2):
         db=Database(workspace)
-        assert db.version==31
+        assert db.version==40
         assert db.connection.execute('SELECT * FROM revisions').fetchall()==before
         assert list((workspace.root/'backups').glob('*.sqlite3'))
         assert db.connection.execute('SELECT COUNT(*) FROM collaboration_proposals').fetchone()[0]==0

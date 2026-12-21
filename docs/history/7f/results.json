@@ -1,0 +1,2965 @@
+{
+  "selection": {
+    "attachmentsOnly": true,
+    "draftAfterThemeChange": true,
+    "noAutomaticSend": true,
+    "model": "owned-fixture",
+    "status": "completed",
+    "error": null,
+    "usage": {
+      "turns": 5,
+      "tool_calls": 8,
+      "corrections": 0,
+      "input_estimate": 12812,
+      "output_estimate": 691,
+      "first_effective_ms": 703,
+      "body_truncated": false
+    },
+    "tools": [
+      {
+        "name": "list_selected_documents",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_document",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_document",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_document",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_local",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_local",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_local",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "propose_changes",
+        "status": "ok",
+        "transport": "native"
+      }
+    ],
+    "sources": 3,
+    "plans": 1
+  },
+  "steps": {
+    "detail": true,
+    "partial": true,
+    "navigation": true,
+    "undo": true,
+    "house": true
+  },
+  "model-profiles-smoke": {
+    "chat": true,
+    "tools": true,
+    "requests": 4,
+    "secretNotReturned": true
+  },
+  "research-smoke": {
+    "streamResize": true,
+    "emptyNoSession": true,
+    "searchReadCite": true,
+    "workspaceMcp": true,
+    "highlight": true,
+    "folderCardNavigation": true,
+    "documentCardNavigation": true,
+    "sessionManagement": true,
+    "userControlledHistory": true,
+    "noCloseReplay": true,
+    "retrievalProof": {
+      "local": "keyword",
+      "hybrid": "hybrid",
+      "after": "keyword"
+    },
+    "embeddingCalls": 3,
+    "requests": 13,
+    "ownedOnly": true
+  },
+  "research-memory-smoke": {
+    "guideSaved": true,
+    "corrected": true,
+    "forgotten": true,
+    "journalVisible": true,
+    "settingsVisible": true,
+    "exported": true
+  },
+  "research-draft-smoke": {
+    "text": true,
+    "attachment": true,
+    "sessionSwitch": true,
+    "restored": true,
+    "noSend": true
+  },
+  "research-draft-resume": {
+    "restored": true
+  },
+  "web-research-smoke": {
+    "defaultOff": true,
+    "exactArguments": true,
+    "independentRefusal": true,
+    "noWebSources": true
+  },
+  "storage-layout-smoke": {
+    "schema": 36,
+    "longFolder": {
+      "title": "这是一个用于验证长目录名称省略与完整名称提示的研究方向文件夹",
+      "ellipsis": true,
+      "width": 226
+    },
+    "sizes": [
+      {
+        "theme": "light",
+        "width": 900,
+        "height": 640,
+        "directory": {
+          "before": 260,
+          "after": 340,
+          "min": 180,
+          "max": 504,
+          "target": 340
+        },
+        "reader": {
+          "before": 380,
+          "after": 340,
+          "min": 280,
+          "max": 384,
+          "target": 340
+        },
+        "restored": {
+          "directory": 340,
+          "reader": 340
+        },
+        "pdf": {
+          "width": 493,
+          "height": 638,
+          "dark": 202
+        }
+      },
+      {
+        "theme": "light",
+        "width": 1024,
+        "height": 768,
+        "directory": {
+          "before": 340,
+          "after": 420,
+          "min": 180,
+          "max": 560,
+          "target": 420
+        },
+        "reader": {
+          "before": 340,
+          "after": 380,
+          "min": 280,
+          "max": 508,
+          "target": 380
+        },
+        "restored": {
+          "directory": 420,
+          "reader": 380
+        },
+        "pdf": {
+          "width": 577,
+          "height": 746,
+          "dark": 228
+        }
+      },
+      {
+        "theme": "light",
+        "width": 1200,
+        "height": 800,
+        "directory": {
+          "before": 420,
+          "after": 500,
+          "min": 180,
+          "max": 560,
+          "target": 500
+        },
+        "reader": {
+          "before": 380,
+          "after": 420,
+          "min": 280,
+          "max": 668,
+          "target": 420
+        },
+        "restored": {
+          "directory": 500,
+          "reader": 420
+        },
+        "pdf": {
+          "width": 689,
+          "height": 891,
+          "dark": 390
+        }
+      },
+      {
+        "theme": "light",
+        "width": 1440,
+        "height": 900,
+        "directory": {
+          "before": 500,
+          "after": 420,
+          "min": 180,
+          "max": 560,
+          "target": 420
+        },
+        "reader": {
+          "before": 420,
+          "after": 460,
+          "min": 280,
+          "max": 720,
+          "target": 460
+        },
+        "restored": {
+          "directory": 420,
+          "reader": 460
+        },
+        "pdf": {
+          "width": 889,
+          "height": 1150,
+          "dark": 625
+        }
+      },
+      {
+        "theme": "light",
+        "width": 1920,
+        "height": 1080,
+        "directory": {
+          "before": 420,
+          "after": 500,
+          "min": 180,
+          "max": 560,
+          "target": 500
+        },
+        "reader": {
+          "before": 460,
+          "after": 500,
+          "min": 280,
+          "max": 720,
+          "target": 500
+        },
+        "restored": {
+          "directory": 500,
+          "reader": 500
+        },
+        "pdf": {
+          "width": 1329,
+          "height": 1719,
+          "dark": 1543
+        }
+      },
+      {
+        "theme": "dark",
+        "width": 900,
+        "height": 640,
+        "directory": {
+          "before": 500,
+          "after": 420,
+          "min": 180,
+          "max": 504,
+          "target": 420
+        },
+        "reader": {
+          "before": 384,
+          "after": 344,
+          "min": 280,
+          "max": 384,
+          "target": 344
+        },
+        "restored": {
+          "directory": 420,
+          "reader": 344
+        },
+        "pdf": {
+          "width": 489,
+          "height": 632,
+          "dark": 190
+        }
+      },
+      {
+        "theme": "dark",
+        "width": 1024,
+        "height": 768,
+        "directory": {
+          "before": 420,
+          "after": 500,
+          "min": 180,
+          "max": 560,
+          "target": 500
+        },
+        "reader": {
+          "before": 344,
+          "after": 384,
+          "min": 280,
+          "max": 508,
+          "target": 384
+        },
+        "restored": {
+          "directory": 500,
+          "reader": 384
+        },
+        "pdf": {
+          "width": 573,
+          "height": 741,
+          "dark": 222
+        }
+      },
+      {
+        "theme": "dark",
+        "width": 1200,
+        "height": 800,
+        "directory": {
+          "before": 500,
+          "after": 420,
+          "min": 180,
+          "max": 560,
+          "target": 420
+        },
+        "reader": {
+          "before": 384,
+          "after": 424,
+          "min": 280,
+          "max": 668,
+          "target": 424
+        },
+        "restored": {
+          "directory": 420,
+          "reader": 424
+        },
+        "pdf": {
+          "width": 685,
+          "height": 886,
+          "dark": 376
+        }
+      },
+      {
+        "theme": "dark",
+        "width": 1440,
+        "height": 900,
+        "directory": {
+          "before": 420,
+          "after": 500,
+          "min": 180,
+          "max": 560,
+          "target": 500
+        },
+        "reader": {
+          "before": 424,
+          "after": 464,
+          "min": 280,
+          "max": 720,
+          "target": 464
+        },
+        "restored": {
+          "directory": 500,
+          "reader": 464
+        },
+        "pdf": {
+          "width": 885,
+          "height": 1145,
+          "dark": 624
+        }
+      },
+      {
+        "theme": "dark",
+        "width": 1920,
+        "height": 1080,
+        "directory": {
+          "before": 500,
+          "after": 420,
+          "min": 180,
+          "max": 560,
+          "target": 420
+        },
+        "reader": {
+          "before": 464,
+          "after": 504,
+          "min": 280,
+          "max": 720,
+          "target": 504
+        },
+        "restored": {
+          "directory": 420,
+          "reader": 504
+        },
+        "pdf": {
+          "width": 1325,
+          "height": 1714,
+          "dark": 1535
+        }
+      }
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "overlay": true,
+    "selectionBar": true,
+    "adaptive": true,
+    "persistence": {
+      "file": "workspace-layout.json",
+      "storageDirectory": 420,
+      "readerSidebar": 544
+    },
+    "overlayDebug": {
+      "before": {
+        "sidebar": false,
+        "overlay": true,
+        "width": 720,
+        "expanded": "true"
+      },
+      "after": {
+        "sidebar": false,
+        "overlay": true,
+        "width": 720,
+        "expanded": "true"
+      }
+    },
+    "interactions": {
+      "searchHit": "Reader fixture第 1 页Yorw fixed English fixture evidence.\n查看依据",
+      "highlightPage": "1",
+      "zoom": {
+        "before": 565,
+        "zoomed": 765
+      },
+      "scrollTop": 240,
+      "chatReady": true,
+      "independentTab": true,
+      "notePreserved": true,
+      "documentSwitch": true,
+      "dragKeepsPage": 2
+    }
+  },
+  "storage-layout-resume": {
+    "resumed": true,
+    "storageDirectory": 420,
+    "readerSidebar": 544,
+    "batchMove": true
+  },
+  "stage3-local": {
+    "recall_at_5": 0.75,
+    "mrr_at_5": 0.75,
+    "no_answer_false_positives": 0,
+    "scope_violations": 0,
+    "evidence_violations": 0,
+    "citation_match": 1.0,
+    "cold_ms": 14.2355,
+    "warm_ms": 1.31,
+    "cold_embedding_calls": 0,
+    "warm_embedding_calls": 0,
+    "stale_citation_rejected": true,
+    "same_agent_top5": true,
+    "total_embedding_calls": 0,
+    "top_k": 5,
+    "min_similarity": 0.5,
+    "items": [
+      {
+        "case": "english",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 1,
+        "cold_ms": 18.494,
+        "warm_ms": 1.245,
+        "cold_calls": 0,
+        "warm_calls": 0
+      },
+      {
+        "case": "synonym",
+        "recall": 0.0,
+        "rr": 0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 0,
+        "cold_ms": 9.29,
+        "warm_ms": 1.593,
+        "cold_calls": 0,
+        "warm_calls": 0
+      },
+      {
+        "case": "cross_document",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 2,
+        "cold_ms": 10.73,
+        "warm_ms": 1.836,
+        "cold_calls": 0,
+        "warm_calls": 0
+      },
+      {
+        "case": "note",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 1,
+        "cold_ms": 9.845,
+        "warm_ms": 1.108,
+        "cold_calls": 0,
+        "warm_calls": 0
+      },
+      {
+        "case": "outside_topic",
+        "recall": null,
+        "rr": 0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 0,
+        "cold_ms": 24.162,
+        "warm_ms": 1.075,
+        "cold_calls": 0,
+        "warm_calls": 0
+      },
+      {
+        "case": "no_answer",
+        "recall": null,
+        "rr": 0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 0,
+        "cold_ms": 12.892,
+        "warm_ms": 1.003,
+        "cold_calls": 0,
+        "warm_calls": 0
+      }
+    ],
+    "corpus_sha256": "0a161cce015fcbce16353cea1a98de6e73647432495ff9e050e2013b78d497ac",
+    "model_configuration": "local only",
+    "mode": "stage3-local",
+    "implementation_sha256": "346a75dc899d9addb7bb849b667f07b4a99352887f630884b8dba64065efc6a8",
+    "revision": "1b3377005e7cf3548135efeb1dc2014d8c9aae70",
+    "timestamp": "2026-12-14T12:56:53.720761+08:00",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "seed": null,
+    "memory": false,
+    "rerank": false,
+    "chat_calls": 0,
+    "prompt": null,
+    "metadata": false,
+    "agent_schema_sha256": "0fa7986fc3a0fd11ba44b41ef9e7f83365db46167477da1652664b7c80fb0515"
+  },
+  "stage3-hybrid": {
+    "recall_at_5": 1.0,
+    "mrr_at_5": 1.0,
+    "no_answer_false_positives": 0,
+    "scope_violations": 0,
+    "evidence_violations": 0,
+    "citation_match": 1.0,
+    "cold_ms": 16.4918,
+    "warm_ms": 1.62,
+    "cold_embedding_calls": 12,
+    "warm_embedding_calls": 6,
+    "stale_citation_rejected": true,
+    "same_agent_top5": true,
+    "total_embedding_calls": 25,
+    "top_k": 5,
+    "min_similarity": 0.5,
+    "items": [
+      {
+        "case": "english",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 1,
+        "cold_ms": 23.546,
+        "warm_ms": 1.377,
+        "cold_calls": 2,
+        "warm_calls": 1
+      },
+      {
+        "case": "synonym",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 1,
+        "cold_ms": 14.237,
+        "warm_ms": 1.623,
+        "cold_calls": 2,
+        "warm_calls": 1
+      },
+      {
+        "case": "cross_document",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 2,
+        "cold_ms": 14.382,
+        "warm_ms": 2.063,
+        "cold_calls": 2,
+        "warm_calls": 1
+      },
+      {
+        "case": "note",
+        "recall": 1.0,
+        "rr": 1.0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 1,
+        "cold_ms": 24.388,
+        "warm_ms": 2.082,
+        "cold_calls": 2,
+        "warm_calls": 1
+      },
+      {
+        "case": "outside_topic",
+        "recall": null,
+        "rr": 0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 0,
+        "cold_ms": 11.69,
+        "warm_ms": 1.296,
+        "cold_calls": 2,
+        "warm_calls": 1
+      },
+      {
+        "case": "no_answer",
+        "recall": null,
+        "rr": 0,
+        "false_positive": false,
+        "scope_violations": 0,
+        "evidence_violations": 0,
+        "hits": 0,
+        "cold_ms": 10.708,
+        "warm_ms": 1.279,
+        "cold_calls": 2,
+        "warm_calls": 1
+      }
+    ],
+    "corpus_sha256": "0a161cce015fcbce16353cea1a98de6e73647432495ff9e050e2013b78d497ac",
+    "model_configuration": "synthetic labels only, no network",
+    "mode": "stage3-hybrid",
+    "implementation_sha256": "346a75dc899d9addb7bb849b667f07b4a99352887f630884b8dba64065efc6a8",
+    "revision": "1b3377005e7cf3548135efeb1dc2014d8c9aae70",
+    "timestamp": "2026-12-14T12:56:58.306952+08:00",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "seed": null,
+    "memory": false,
+    "rerank": false,
+    "chat_calls": 0,
+    "prompt": null,
+    "metadata": false,
+    "agent_schema_sha256": "0fa7986fc3a0fd11ba44b41ef9e7f83365db46167477da1652664b7c80fb0515"
+  },
+  "web-public": {
+    "recorded_at": "2026-12-14T12:57:55.298458+08:00",
+    "credentials": "none",
+    "price_basis": "Keyless request cost 0 within service limit. Paid reference rates in development record.",
+    "Exa": [
+      {
+        "query": "Official Python 3.12 pathlib documentation",
+        "url": "https://docs.python.org/3.12/library/pathlib.html",
+        "search": {
+          "ms": 3275.8,
+          "error": null,
+          "returned": 4,
+          "valid_public_urls": 4,
+          "expected_path_rank": 1
+        },
+        "fetch": {
+          "ms": 3095.3,
+          "error": null,
+          "readable": true,
+          "anchor_in_excerpt": true
+        }
+      },
+      {
+        "query": "MDN Array map JavaScript reference",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+        "search": {
+          "ms": 3283.7,
+          "error": null,
+          "returned": 5,
+          "valid_public_urls": 5,
+          "expected_path_rank": 1
+        },
+        "fetch": {
+          "ms": 2951.7,
+          "error": null,
+          "readable": true,
+          "anchor_in_excerpt": true
+        }
+      },
+      {
+        "query": "W3C Web Content Accessibility Guidelines WCAG 2.2 specification",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "search": {
+          "ms": 3281.1,
+          "error": null,
+          "returned": 5,
+          "valid_public_urls": 5,
+          "expected_path_rank": 1
+        },
+        "fetch": {
+          "ms": 4986.4,
+          "error": "WEB_UNAVAILABLE",
+          "readable": false,
+          "anchor_in_excerpt": false
+        }
+      }
+    ],
+    "Tavily": [
+      {
+        "query": "Official Python 3.12 pathlib documentation",
+        "url": "https://docs.python.org/3.12/library/pathlib.html",
+        "search": {
+          "ms": 5261.5,
+          "error": null,
+          "returned": 5,
+          "valid_public_urls": 5,
+          "expected_path_rank": 1
+        },
+        "fetch": {
+          "ms": 4633.5,
+          "error": "TAVILY_KEYLESS_LIMIT",
+          "readable": false,
+          "anchor_in_excerpt": false
+        }
+      },
+      {
+        "query": "MDN Array map JavaScript reference",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+        "skipped": "TAVILY_KEYLESS_LIMIT"
+      },
+      {
+        "query": "W3C Web Content Accessibility Guidelines WCAG 2.2 specification",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "skipped": "TAVILY_KEYLESS_LIMIT"
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "task": "A01",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35694,
+      "tokens": 12650,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A01",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16950,
+      "tokens": 6401,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A02",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35685,
+      "tokens": 12647,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A02",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16941,
+      "tokens": 6398,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A03",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35712,
+      "tokens": 12657,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A03",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16968,
+      "tokens": 6408,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A04",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35676,
+      "tokens": 12642,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A04",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16932,
+      "tokens": 6393,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A05",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35721,
+      "tokens": 12660,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A05",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16977,
+      "tokens": 6411,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 38420,
+      "tokens": 13694,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 19676,
+      "tokens": 7445,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A07",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 38429,
+      "tokens": 13694,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A07",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 19685,
+      "tokens": 7445,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A08",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 38474,
+      "tokens": 13710,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A08",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 19730,
+      "tokens": 7461,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.062,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A09",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 49502,
+      "tokens": 17610,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A09",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 49502,
+      "tokens": 17610,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A10",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 10953,
+      "tokens": 3871,
+      "turns": 1,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 0,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A10",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 2340,
+      "tokens": 1000,
+      "turns": 1,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 0,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A11",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35568,
+      "tokens": 12606,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A11",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16824,
+      "tokens": 6357,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A12",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35613,
+      "tokens": 12624,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A12",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16869,
+      "tokens": 6375,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A13",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35622,
+      "tokens": 12626,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A13",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16878,
+      "tokens": 6377,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A14",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 40885,
+      "tokens": 14648,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 6,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A14",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 40885,
+      "tokens": 14648,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.078,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 6,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A15",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 49292,
+      "tokens": 17538,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A15",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 49292,
+      "tokens": 17538,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A16",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 49337,
+      "tokens": 17556,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.016,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A16",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 49337,
+      "tokens": 17556,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A17",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 48451,
+      "tokens": 17141,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.016,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A17",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 48495,
+      "tokens": 17156,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.046,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A18",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 48413,
+      "tokens": 17126,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A18",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 48457,
+      "tokens": 17141,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A19",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 48428,
+      "tokens": 17134,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A19",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 48472,
+      "tokens": 17149,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A20",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 49447,
+      "tokens": 17640,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A20",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 49447,
+      "tokens": 17640,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.062,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A21",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 49458,
+      "tokens": 17654,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A21",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 49458,
+      "tokens": 17654,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A22",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 23643,
+      "tokens": 8362,
+      "turns": 2,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 1,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A22",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 23643,
+      "tokens": 8362,
+      "turns": 2,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 1,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A23",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 23625,
+      "tokens": 8356,
+      "turns": 2,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 1,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A23",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 23625,
+      "tokens": 8356,
+      "turns": 2,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 1,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A24",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 24433,
+      "tokens": 8612,
+      "turns": 2,
+      "web_calls": 0,
+      "seconds": 0.234,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 1,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A24",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 24433,
+      "tokens": 8612,
+      "turns": 2,
+      "web_calls": 0,
+      "seconds": 0.297,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 1,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A25",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 52873,
+      "tokens": 18640,
+      "turns": 4,
+      "web_calls": 1,
+      "seconds": 0.235,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A25",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 52873,
+      "tokens": 18640,
+      "turns": 4,
+      "web_calls": 1,
+      "seconds": 0.297,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A26",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 47798,
+      "tokens": 16931,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 1,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A26",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 47798,
+      "tokens": 16931,
+      "turns": 4,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 1,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A27",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 52165,
+      "tokens": 18398,
+      "turns": 4,
+      "web_calls": 1,
+      "seconds": 0.25,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A27",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 52165,
+      "tokens": 18398,
+      "turns": 4,
+      "web_calls": 1,
+      "seconds": 0.281,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A28",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 10908,
+      "tokens": 3856,
+      "turns": 1,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 0,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A28",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 2295,
+      "tokens": 985,
+      "turns": 1,
+      "web_calls": 0,
+      "seconds": 0.016,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 0,
+      "correct_citations": 0,
+      "tool_calls": 0,
+      "relevant_tool_calls": 0,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.078,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A30",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 75676,
+      "tokens": 26778,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.062,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A30",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 75676,
+      "tokens": 26778,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.062,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    }
+  ],
+  "ablation": [
+    {
+      "task": "A01",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 35694,
+      "tokens": 12650,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A01",
+      "variant": "compression_only",
+      "messages_and_schemas_bytes": 35694,
+      "tokens": 12650,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.031,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A01",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 16950,
+      "tokens": 6401,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A01",
+      "variant": "parallel_only",
+      "messages_and_schemas_bytes": 35694,
+      "tokens": 12650,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A01",
+      "variant": "routing_only",
+      "messages_and_schemas_bytes": 16950,
+      "tokens": 6401,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 2,
+      "relevant_tool_calls": 2,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 38420,
+      "tokens": 13694,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.032,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "compression_only",
+      "messages_and_schemas_bytes": 38420,
+      "tokens": 13694,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 19676,
+      "tokens": 7445,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "parallel_only",
+      "messages_and_schemas_bytes": 38420,
+      "tokens": 13694,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A06",
+      "variant": "routing_only",
+      "messages_and_schemas_bytes": 19676,
+      "tokens": 7445,
+      "turns": 3,
+      "web_calls": 0,
+      "seconds": 0.063,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 4,
+      "relevant_tool_calls": 4,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "baseline",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.047,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "compression_only",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.078,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "optimized",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.078,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "parallel_only",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.078,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    },
+    {
+      "task": "A29",
+      "variant": "routing_only",
+      "messages_and_schemas_bytes": 75781,
+      "tokens": 26813,
+      "turns": 5,
+      "web_calls": 0,
+      "seconds": 0.062,
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 3,
+      "correct_citations": 3,
+      "tool_calls": 9,
+      "relevant_tool_calls": 6,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null
+    }
+  ],
+  "model": "deepseek-flash",
+  "live": [
+    {
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 3,
+      "relevant_tool_calls": 3,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null,
+      "task": "A03",
+      "variant": "optimized",
+      "repetition": 1,
+      "seconds": 6.703,
+      "first_text_seconds": 1.875,
+      "first_effective_ms": 1312.0,
+      "tokens": 7380,
+      "token_source": "provider",
+      "turns": 4,
+      "requests": 4
+    },
+    {
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 2,
+      "correct_citations": 2,
+      "tool_calls": 5,
+      "relevant_tool_calls": 5,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null,
+      "task": "A06",
+      "variant": "optimized",
+      "repetition": 1,
+      "seconds": 5.563,
+      "first_text_seconds": 0.875,
+      "first_effective_ms": 1078.0,
+      "tokens": 8828,
+      "token_source": "provider",
+      "turns": 4,
+      "requests": 4
+    },
+    {
+      "success": true,
+      "conditions": {
+        "completed": true,
+        "answer": true,
+        "sources": true,
+        "preview": true
+      },
+      "citations": 1,
+      "correct_citations": 1,
+      "tool_calls": 5,
+      "relevant_tool_calls": 5,
+      "argument_errors": 0,
+      "repeats": 0,
+      "error": null,
+      "task": "A09",
+      "variant": "optimized",
+      "repetition": 1,
+      "seconds": 6.937,
+      "first_text_seconds": 0.812,
+      "first_effective_ms": 1046.0,
+      "tokens": 19300,
+      "token_source": "provider",
+      "turns": 5,
+      "requests": 5
+    }
+  ],
+  "memory": [
+    {
+      "case": "overlap",
+      "recall": 1.0,
+      "unrelated": 0,
+      "outside_scope": 0,
+      "correction_first": true,
+      "context_tokens": 907
+    },
+    {
+      "case": "unrelated",
+      "recall": 1.0,
+      "unrelated": 0,
+      "outside_scope": 0,
+      "correction_first": true,
+      "context_tokens": 491
+    },
+    {
+      "case": "conflict",
+      "recall": 1.0,
+      "unrelated": 0,
+      "outside_scope": 0,
+      "correction_first": true,
+      "context_tokens": 907
+    }
+  ],
+  "workspace_mcp_same_results": true,
+  "window_matrix": [
+    {
+      "page": "storage",
+      "mode": "light",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "light",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "light",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "light",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "light",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "light",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "light",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "light",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "light",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "light",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "light",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "light",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "light",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "light",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "light",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "light",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "light",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "light",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "light",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "light",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "light",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "light",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "light",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "light",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "light",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "dark",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "dark",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "dark",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "dark",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "storage",
+      "mode": "dark",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "dark",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "dark",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "dark",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "dark",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "reader",
+      "mode": "dark",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "dark",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "dark",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "dark",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "dark",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "garden",
+      "mode": "dark",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "dark",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "dark",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "dark",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "dark",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "assistant",
+      "mode": "dark",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "dark",
+      "width": 900,
+      "viewport": 900,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "dark",
+      "width": 1024,
+      "viewport": 1024,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "dark",
+      "width": 1200,
+      "viewport": 1200,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "dark",
+      "width": 1440,
+      "viewport": 1440,
+      "overflow": false
+    },
+    {
+      "page": "house",
+      "mode": "dark",
+      "width": 1920,
+      "viewport": 1920,
+      "overflow": false
+    }
+  ],
+  "engineering": {
+    "date": "2026-12-14",
+    "head_plus_working_tree": "1b33770",
+    "pytest": 537,
+    "vitest": 132,
+    "typecheck": true,
+    "desktop_build": true,
+    "frozen_files_verified": 231
+  }
+}

@@ -1,7 +1,9 @@
+import {houseTitles} from '../shared/house-settings'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { WorkspaceLayout, WorkspaceLayoutModule, WorkspaceLayoutSidebarMode, WorkspaceLayoutTab } from '../shared/status'
+import { PANE_SPECS, type PaneId, type PaneWidths } from '../shared/panes'
 
 const MODULES = new Set<WorkspaceLayoutModule>(['Storage', 'Garden', 'House'])
 const SIDEBAR_MODES = new Set<WorkspaceLayoutSidebarMode>(['notes', 'search', 'chat'])
@@ -28,7 +30,7 @@ function validate(value: unknown): WorkspaceLayout | null {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null
     const tab = item as Record<string, unknown>
     if (typeof tab.kind !== 'string' || !TAB_KINDS.has(tab.kind)) return null
-    if (typeof tab.id !== 'string' || (tab.kind === 'settings' ? !['parsers','chat','models','retrieval','data'].includes(tab.id) : tab.kind === 'topic-create' ? tab.id !== 'new' : !UUID.test(tab.id))) return null
+    if (typeof tab.id !== 'string' || (tab.kind === 'settings' ? tab.id !== 'chat' && !Object.hasOwn(houseTitles,tab.id) : tab.kind === 'topic-create' ? tab.id !== 'new' : !UUID.test(tab.id))) return null
     if (tab.title !== undefined && (typeof tab.title !== 'string' || tab.title.length > MAX_TITLE)) return null
     const kind = tab.kind as WorkspaceLayoutTab['kind']
     const key = tabKey({ kind, id: tab.id })
@@ -50,9 +52,24 @@ function validate(value: unknown): WorkspaceLayout | null {
   if (input.sidebar !== undefined) {
     if (!input.sidebar || typeof input.sidebar !== 'object' || Array.isArray(input.sidebar)) return null
     const raw = input.sidebar as Record<string, unknown>
+    const reader = PANE_SPECS.readerSidebar
     if (typeof raw.mode !== 'string' || !SIDEBAR_MODES.has(raw.mode as WorkspaceLayoutSidebarMode)) return null
-    if (typeof raw.width !== 'number' || !Number.isFinite(raw.width) || raw.width < 320 || raw.width > 480) return null
+    if (typeof raw.width !== 'number' || !Number.isFinite(raw.width) || raw.width < reader.minWidth || raw.width > reader.maxWidth) return null
     sidebar = { mode: raw.mode as WorkspaceLayoutSidebarMode, width: raw.width }
+  }
+  let panes: PaneWidths | undefined
+  if (input.panes !== undefined) {
+    if (!input.panes || typeof input.panes !== 'object' || Array.isArray(input.panes)) return null
+    const raw = input.panes as Record<string, unknown>
+    const picked: PaneWidths = {}
+    for (const id of Object.keys(PANE_SPECS) as PaneId[]) {
+      const width = raw[id]
+      if (width === undefined) continue
+      const spec = PANE_SPECS[id]
+      if (typeof width !== 'number' || !Number.isFinite(width) || width < spec.minWidth || width > spec.maxWidth) return null
+      picked[id] = width
+    }
+    if (Object.keys(picked).length) panes = picked
   }
   let directoryCollapsed: boolean | undefined
   if (input.directoryCollapsed !== undefined) {
@@ -76,14 +93,19 @@ function validate(value: unknown): WorkspaceLayout | null {
     gardenExpanded = [...new Set(input.gardenExpanded)] as string[]
     if (gardenExpanded.length !== input.gardenExpanded.length) return null
   }
+  const migratedTabs = tabs.flatMap(tab => {
+    if (tab.kind !== 'settings' || tab.id !== 'chat') return [tab]
+    return keys.has('settings:models') ? [] : [{ ...tab, id: 'models', title: houseTitles.models }]
+  })
   return {
     version: 1,
     module: input.module as WorkspaceLayoutModule,
-    tabs,
-    activeKey,
+    tabs: migratedTabs,
+    activeKey: activeKey === 'settings:chat' ? 'settings:models' : activeKey,
     storageKey,
     gardenKey,
     ...(sidebar ? { sidebar } : {}),
+    ...(panes ? { panes } : {}),
     ...(directoryCollapsed === undefined ? {} : { directoryCollapsed }),
     ...(storageDirectoryCollapsed === undefined ? {} : { storageDirectoryCollapsed }),
     ...(gardenView === undefined ? {} : { gardenView }),

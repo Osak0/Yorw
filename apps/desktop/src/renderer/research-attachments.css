@@ -1,0 +1,17 @@
+.attach-dialog{width:min(570px,80vw);padding:22px;border:1px solid var(--line);border-radius:14px;color:inherit;background:var(--surface,var(--surface));box-shadow:0 14px 50px var(--shadow)}
+.attach-dialog::backdrop{background:var(--scrim)}
+.attach-dialog header,.attach-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.attach-dialog footer{justify-content:flex-end}
+.attach-dialog input{box-sizing:border-box;width:100%;margin:16px 0;padding:9px}
+.attach-options{height:min(40vh,370px);overflow:auto}
+.attach-option{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:10px;margin-bottom:4px}
+.attach-option[aria-pressed=true]{background:var(--selected);border-color:var(--control-line);color:var(--accent)}
+.attach-dialog small,.attach-dialog p,.selection-summary small,.attachment-history{display:block;margin:5px 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.composer-toolbar .attach-chips{display:flex;flex:1 1 100%;flex-wrap:wrap;gap:5px;max-height:76px;overflow:auto}
+.attach-chips button{max-width:min(270px,100%);text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.selection-summary{overflow-wrap:anywhere;min-width:0;max-height:16vh;overflow:auto}
+.proposal-head>div{min-width:0}
+
+.composer-toolbar .attach-chips button { display:inline-flex; align-items:center; gap:6px; min-width:0 }
+.attach-chips button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.attach-chips button svg { flex:none }

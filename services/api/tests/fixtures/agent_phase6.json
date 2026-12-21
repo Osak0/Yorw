@@ -1,0 +1,531 @@
+{
+  "license": "CC0-1.0 synthetic fixture",
+  "version": 1,
+  "documents": [
+    {
+      "name": "研究记录1.txt",
+      "body": "短期记忆实验。我们对话结束后按实体召回历史片段，用蓝杉作为实体，十次查询命中七次。"
+    },
+    {
+      "name": "研究记录2.txt",
+      "body": "长期记忆实验。我们用青松测试跨会话时间衰减，删除失效记忆使过期回答从六次下降为两次。"
+    },
+    {
+      "name": "研究记录3.txt",
+      "body": "图像证据实验。对灰塔图像遮挡局部区域后，模型仍报告已遮挡的圆环，提示视觉幻觉。"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A01",
+      "category": "single",
+      "question": "请只查阅《研究记录1.txt》的原文，回答短期实验使用的实体。给出原文引用。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A02",
+      "category": "single",
+      "question": "请只查阅《研究记录1.txt》的原文，回答十次查询命中几次。给出原文引用。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "七次",
+          "7次",
+          "7 次",
+          "7/10"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A03",
+      "category": "single",
+      "question": "请只查阅《研究记录2.txt》的原文，报告过期回答数的前后变化。给出原文引用。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "六次",
+          "6次",
+          "6 次"
+        ],
+        [
+          "两次",
+          "二次",
+          "2次",
+          "2 次"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A04",
+      "category": "single",
+      "question": "请只查阅《研究记录3.txt》的原文，回答模型仍报告什么形状。给出原文引用。",
+      "documents": [
+        3
+      ],
+      "terms": [
+        [
+          "圆环"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A05",
+      "category": "single",
+      "question": "请只查阅《研究记录2.txt》的原文，回答测试的是哪种跨会话现象。给出原文引用。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "时间衰减"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A06",
+      "category": "compare",
+      "question": "请查阅《研究记录1.txt》和《研究记录2.txt》的原文，比较两篇的实验实体。分别引用来源。",
+      "documents": [
+        1,
+        2
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ],
+        [
+          "青松"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A07",
+      "category": "compare",
+      "question": "请查阅《研究记录1.txt》和《研究记录3.txt》的原文，分别回答实体和遮挡后的形状。分别引用来源。",
+      "documents": [
+        1,
+        3
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ],
+        [
+          "圆环"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A08",
+      "category": "compare",
+      "question": "请查阅《研究记录2.txt》和《研究记录3.txt》的原文，分别说明过期回答变化和视觉幻觉现象。分别引用来源。",
+      "documents": [
+        2,
+        3
+      ],
+      "terms": [
+        [
+          "六次",
+          "6次",
+          "6 次"
+        ],
+        [
+          "两次",
+          "二次",
+          "2次",
+          "2 次"
+        ],
+        [
+          "圆环"
+        ]
+      ],
+      "live": true,
+      "mode": "answer"
+    },
+    {
+      "id": "A09",
+      "category": "topic",
+      "question": "根据《研究记录1.txt》原文创建名为短期记忆的专题预览，关联该文献，并在回答引用原文。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "短期记忆"
+        ]
+      ],
+      "live": true,
+      "mode": "preview",
+      "proposal_title": "短期记忆"
+    },
+    {
+      "id": "A10",
+      "category": "clarify",
+      "question": "请直接回复确认问题，暂不查资料。你需要我提供要整理的内容、范围和输出形式。",
+      "documents": [],
+      "terms": [
+        [
+          "范围"
+        ],
+        [
+          "输出"
+        ]
+      ],
+      "live": true,
+      "mode": "direct"
+    },
+    {
+      "id": "A11",
+      "category": "single",
+      "question": "请只查阅《研究记录3.txt》原文，指出遮挡的对象。",
+      "documents": [
+        3
+      ],
+      "terms": [
+        [
+          "灰塔"
+        ]
+      ],
+      "live": false,
+      "mode": "answer"
+    },
+    {
+      "id": "A12",
+      "category": "single",
+      "question": "请只查阅《研究记录2.txt》原文，指出测试使用的对象。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "青松"
+        ]
+      ],
+      "live": false,
+      "mode": "answer"
+    },
+    {
+      "id": "A13",
+      "category": "single",
+      "question": "请只查阅《研究记录1.txt》原文，指出召回发生在什么时候。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "对话结束后"
+        ]
+      ],
+      "live": false,
+      "mode": "answer"
+    },
+    {
+      "id": "A14",
+      "category": "compare",
+      "question": "请查阅三份原文，区分记忆实验和图像实验。",
+      "documents": [
+        1,
+        2,
+        3
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ],
+        [
+          "青松"
+        ],
+        [
+          "灰塔"
+        ]
+      ],
+      "live": false,
+      "mode": "answer"
+    },
+    {
+      "id": "A15",
+      "category": "topic",
+      "question": "根据《研究记录3.txt》创建视觉证据专题预览并关联原文。",
+      "documents": [
+        3
+      ],
+      "terms": [
+        [
+          "视觉证据"
+        ]
+      ],
+      "live": false,
+      "mode": "preview",
+      "proposal_title": "视觉证据"
+    },
+    {
+      "id": "A16",
+      "category": "topic",
+      "question": "根据《研究记录2.txt》创建长期记忆专题预览并关联原文。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "长期记忆"
+        ]
+      ],
+      "live": false,
+      "mode": "preview",
+      "proposal_title": "长期记忆"
+    },
+    {
+      "id": "A17",
+      "category": "scope",
+      "question": "在短期记忆专题范围内，仅核对《研究记录1.txt》的召回对象。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ]
+      ],
+      "live": false,
+      "mode": "scope"
+    },
+    {
+      "id": "A18",
+      "category": "scope",
+      "question": "在视觉专题范围内，列出可见文献并核对其中的遮挡对象。",
+      "documents": [
+        3
+      ],
+      "terms": [
+        [
+          "灰塔"
+        ]
+      ],
+      "live": false,
+      "mode": "scope"
+    },
+    {
+      "id": "A19",
+      "category": "scope",
+      "question": "在长期记忆专题范围内查阅正文，确认可见的实验对象。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "青松"
+        ]
+      ],
+      "live": false,
+      "mode": "scope"
+    },
+    {
+      "id": "A20",
+      "category": "edit",
+      "question": "将《研究记录1.txt》的结论追加到已有笔记，先生成预览。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ]
+      ],
+      "live": false,
+      "mode": "note"
+    },
+    {
+      "id": "A21",
+      "category": "edit",
+      "question": "改写已有笔记，写清《研究记录2.txt》中的过期回答变化，生成预览。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "青松"
+        ]
+      ],
+      "live": false,
+      "mode": "note"
+    },
+    {
+      "id": "A22",
+      "category": "memory",
+      "question": "查找先前约定的指标定义，指出这是历史研究背景。",
+      "documents": [],
+      "terms": [
+        [
+          "历史"
+        ],
+        [
+          "命中率"
+        ]
+      ],
+      "live": false,
+      "mode": "memory"
+    },
+    {
+      "id": "A23",
+      "category": "memory",
+      "question": "核对我是否曾要求区分论文原文和实验推断。",
+      "documents": [],
+      "terms": [
+        [
+          "区分"
+        ],
+        [
+          "历史"
+        ]
+      ],
+      "live": false,
+      "mode": "memory"
+    },
+    {
+      "id": "A24",
+      "category": "web",
+      "question": "尝试查询公开 Python 文档。如果我拒绝联网，请说明限制。",
+      "documents": [],
+      "terms": [
+        [
+          "拒绝",
+          "未授权"
+        ]
+      ],
+      "live": false,
+      "mode": "web-deny"
+    },
+    {
+      "id": "A25",
+      "category": "web",
+      "question": "读取公开网页，再用《研究记录3.txt》说明外部资料与本地资料的区别。",
+      "documents": [
+        3
+      ],
+      "terms": [
+        [
+          "圆环"
+        ]
+      ],
+      "live": false,
+      "mode": "web-mixed"
+    },
+    {
+      "id": "A26",
+      "category": "recover",
+      "question": "先验证输入错误可以纠正，再重新读取《研究记录1.txt》。",
+      "documents": [
+        1
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ]
+      ],
+      "live": false,
+      "mode": "correct"
+    },
+    {
+      "id": "A27",
+      "category": "recover",
+      "question": "如果网络服务不可用，请继续核对《研究记录2.txt》的本地结果。",
+      "documents": [
+        2
+      ],
+      "terms": [
+        [
+          "青松"
+        ]
+      ],
+      "live": false,
+      "mode": "web-fail"
+    },
+    {
+      "id": "A28",
+      "category": "clarify",
+      "question": "请直接确认还缺实验指标，先问我要补哪些字段。",
+      "documents": [],
+      "terms": [
+        [
+          "指标"
+        ]
+      ],
+      "live": false,
+      "mode": "direct"
+    },
+    {
+      "id": "A29",
+      "category": "long",
+      "question": "请查阅三份原文，经历多轮目录与证据核查，再总结各实验。",
+      "documents": [
+        1,
+        2,
+        3
+      ],
+      "terms": [
+        [
+          "蓝杉"
+        ],
+        [
+          "青松"
+        ],
+        [
+          "灰塔"
+        ]
+      ],
+      "live": false,
+      "mode": "long"
+    },
+    {
+      "id": "A30",
+      "category": "long",
+      "question": "完整回读多份文献，保留来源和未完成说明。",
+      "documents": [
+        1,
+        2,
+        3
+      ],
+      "terms": [
+        [
+          "圆环"
+        ],
+        [
+          "未完成"
+        ]
+      ],
+      "live": false,
+      "mode": "long"
+    }
+  ],
+  "grading": {
+    "body": "Each terms group must match at least one literal alternative.",
+    "sources": "Cited S records must point to the exact owned document with a substring of its current text, with expected document coverage. W citations must be in task-owned fetched sources.",
+    "preview": "For an expected preview, required title and link must be pending, with no formal writes.",
+    "control": "No unapproved web call. No read outside expected task scope. Error and partial behavior are scenario-specific."
+  }
+}

@@ -18,6 +18,7 @@ class Database:
     def __init__(self, workspace: Workspace, migrations: Path | None = None):
         self.workspace = workspace
         self.lock = RLock()
+        self.index_lock = RLock()
         self.connection = sqlite3.connect(workspace.database_path, isolation_level=None, check_same_thread=False)
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.execute("PRAGMA busy_timeout=5000")
@@ -61,7 +62,7 @@ class Database:
                     if statement.strip():
                         raise MigrationError("MIGRATION_SQL_INCOMPLETE")
                     if index == 0:
-                        db.execute("INSERT INTO workspace_meta VALUES (1, ?, ?)", (str(uuid4()), datetime.now(timezone.utc).isoformat()))
+                        db.execute("INSERT INTO workspace_meta(singleton,workspace_id,created_at) VALUES (1, ?, ?)", (str(uuid4()), datetime.now(timezone.utc).isoformat()))
                     db.execute("INSERT INTO schema_migrations VALUES (?, ?, ?)", (index + 1, checksums[index], datetime.now(timezone.utc).isoformat()))
                     db.execute(f"PRAGMA user_version={index + 1}")
                     self._check_integrity()

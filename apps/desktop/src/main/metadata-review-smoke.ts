@@ -1,4 +1,5 @@
 import {createServer} from 'node:http'
+import {randomUUID} from 'node:crypto'
 import type {BrowserWindow} from 'electron'
 import type {Backend} from './backend'
 import type {Providers} from './providers'
@@ -9,6 +10,7 @@ export async function runMetadataReviewSmoke(window:BrowserWindow,backend:Backen
  let calls=0,contextSeen=false
  const server=createServer((request,response)=>{let raw='';request.on('data',d=>raw+=d);request.on('end',()=>{
   try{
+   if(request.headers.authorization!=='Bearer metadata-fixture-key')throw Error('WRONG_GENERATION_CREDENTIALS')
    calls++;const body=JSON.parse(raw),input=JSON.parse(body.messages[1].content),question=input.question?JSON.parse(input.question):input
    contextSeen ||= question.current_metadata?.summary_md==='Original user summary'
    const value=question.blocks?{summary_md:'Synthetic summary based on the original evidence. '.repeat(24),tags:['shared','Proposed'],title:'Suggested document title',authors:[],year:null,evidence_ids:question.blocks.map((b:{id:string})=>b.id)}:{related:[],topics:[],new_topics:[]}
@@ -18,7 +20,10 @@ export async function runMetadataReviewSmoke(window:BrowserWindow,backend:Backen
  await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
  try{
   const addr=server.address();if(!addr||typeof addr==='string')throw new Error('FIXTURE_SERVER')
-  await providers.save({kind:'chat',base_url:`http://127.0.0.1:${addr.port}`,model:'metadata-review-fixture',key:'fixture-key',version:0})
+  const profile=await providers.profileSave({id:randomUUID(),name:'Metadata review fixture',provider:'compatible',
+   base_url:`http://127.0.0.1:${addr.port}`,model:'metadata-review-fixture',key:'metadata-fixture-key',version:0})
+  const {defaults}=await providers.profileList()
+  await providers.profileDefaults({...defaults,generation_id:profile.id})
   let record=(await backend.request('/v1/documents')).items[0]
   record=await backend.request('/v1/documents/'+record.id,'PATCH',{version:record.version,title:'Original title',authors:['Existing author'],year:2024,tags:['Shared'],summary_md:'Original user summary'})
   const proof=await window.webContents.executeJavaScript(`(async()=>{

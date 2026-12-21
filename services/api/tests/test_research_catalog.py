@@ -5,6 +5,7 @@ All fixtures are generated in temporary workspaces; no user database or paper is
 import json
 from uuid import uuid4, UUID
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 from fastapi import HTTPException
 
@@ -356,12 +357,12 @@ def test_research_loop_browses_four_files_and_records_proposal_dependency(librar
         if not calls:
             name,args='browse_library',{'folder_id':root,'recursive':True}
         elif len(calls)==1:
-            found=[item for item in json.loads(calls[-1]['content'])['items'] if item['kind']=='document']
+            found=[item for item in decode_tool_result(calls[-1]['content'])['items'] if item['kind']=='document']
             assert {item['id'] for item in found}==documents
             name,args='propose_changes',{'operations':json.dumps([{'key':'topic','action':'create_topic','title':'新生杯整理','reason':'用户明确要求整理'}]),
                                          'dependencies':[{'folder_id':root}]}
         else:
-            results.append(json.loads(calls[-1]['content']))
+            results.append(decode_tool_result(calls[-1]['content']))
             return {'role':'assistant','content':'已列出四份文件并生成方案 '+results[-1]['proposal_id']},[],None
         value=validators[name](args)
         identity='call-'+str(len(calls))

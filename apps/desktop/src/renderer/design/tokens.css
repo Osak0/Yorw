@@ -1,0 +1,24 @@
+@import './light.css';
+@import './dark.css';
+@import './jade.css';
+@import './indigo.css';
+@import './wisteria.css';
+
+@import './typography.css';
+@import './controls.css';
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  scrollbar-color: var(--control-line) var(--sidebar);
+  accent-color: var(--accent);
+  background: var(--canvas);
+}
+::selection { background: var(--selected); color: var(--ink) }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important }
+}
