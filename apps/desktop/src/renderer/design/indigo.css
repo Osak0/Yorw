@@ -1,0 +1,21 @@
+:root[data-palette="indigo"], .theme-swatch[data-palette="indigo"] {
+  --canvas: #111828;
+  --surface: #182135;
+  --sidebar: #141c30;
+  --ink: #e4ebfc;
+  --muted: #b0bdd9;
+  --accent: #a5c6ff;
+  --on-accent: #102345;
+  --accent-hover: #c4d9ff;
+  --line: #354565;
+  --control-line: #65799b;
+  --selected: #2b4166;
+  --hover: #24334f;
+  --success: #82d7c7;
+  --warning: #ffce8e;
+  --warning-bg: #473626;
+  --danger: #ffadb4;
+  --danger-bg: #462a41;
+  --disabled: #96a4bf;
+  --focus: #bad4ff;
+}

@@ -10,6 +10,7 @@ from typing import Callable
 from uuid import NAMESPACE_URL, uuid5
 
 from .chat import stream
+from .agent.task_service import TaskKind
 from .embedding import embed
 from .providers import ProbeError
 from .search import tokens, fingerprint, vector_fingerprint, CHUNK_VERSION
@@ -100,9 +101,9 @@ def bounded_context(body, query, budget=20000):
     return '\n\n[…]\n\n'.join(body[parts[i][0]:parts[i][1]] for i in sorted(chosen))[:budget]
 
 
-def json_completion(config, key, instruction, value, max_tokens=2048, structured=False):
+def json_completion(config, key, instruction, value, max_tokens=2048, structured=False, kind=TaskKind.EVIDENCE_RERANK):
     body = ''.join(stream(config, key, json.dumps(value, ensure_ascii=False), [],
-                          system=instruction, max_tokens=max_tokens, **({'structured_input':value} if structured else {})))
+                          system=instruction, max_tokens=max_tokens, kind=kind, **({'structured_input':value} if structured else {})))
     body = re.sub(r'^```(?:json)?\s*|\s*```$', '', body.strip())
     try:
         result = json.loads(body)

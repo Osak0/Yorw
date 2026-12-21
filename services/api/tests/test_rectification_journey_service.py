@@ -6,6 +6,7 @@ from threading import Thread
 from urllib.error import HTTPError
 from uuid import uuid4
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 
 from test_builtin_parsers import fixtures
@@ -33,7 +34,7 @@ def test_four_file_folder_feedback_adoption_receipt_and_restart(frozen, tmp_path
                 if not results:
                     name, args = 'search_local', {'query': 'fixture'}
                 elif len(results) == 1:
-                    name, args = 'read_local', {'id': json.loads(results[0]['content'])['items'][0]['id']}
+                    name, args = 'read_local', {'id': decode_tool_result(results[0]['content'])['items'][0]['id']}
                 else:
                     name, args = None, None
             elif question == '采纳后核对实际状态':
@@ -62,7 +63,7 @@ def test_four_file_folder_feedback_adoption_receipt_and_restart(frozen, tmp_path
             else:
                 text = 'violet-42 [S1]' if not actual else '方案待采纳，目录共有四份材料，正文金额尚未核对。'
                 if actual and question == '采纳后核对实际状态':
-                    proposal = json.loads(results[-1]['content'])['items'][0]
+                    proposal = decode_tool_result(results[-1]['content'])['items'][0]
                     assert proposal['status'] == 'accepted'
                     text = '已核对采纳回执，专题与两条关联已经建立。'
                 delta, finish = {'content': text}, 'stop'
@@ -100,8 +101,8 @@ def test_four_file_folder_feedback_adoption_receipt_and_restart(frozen, tmp_path
             assert task['tool_calls'][0]['status'] == 'error'
             assert all(call['status'] == 'ok' for call in task['tool_calls'][1:])
             turns = received[-6:]
-            pages = [json.loads(message['content']) for message in turns[-1]['messages']
-                     if message['role'] == 'tool' and json.loads(message['content']).get('result_type') == 'library']
+            pages = [decode_tool_result(message['content']) for message in turns[-1]['messages']
+                     if message['role'] == 'tool' and decode_tool_result(message['content']).get('result_type') == 'library']
             assert len(pages) == 2 and pages[0]['has_more'] and not pages[1]['has_more']
             assert {item['id'] for page in pages for item in page['items']} == set(documents)
             proposal = request('/v1/collaboration/proposals?task_id=' + task['id'])['items'][0]

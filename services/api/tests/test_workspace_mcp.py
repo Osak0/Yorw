@@ -10,6 +10,7 @@ import socket
 from threading import Event, Thread
 from time import monotonic, perf_counter_ns, sleep
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 import uvicorn
 from starlette.applications import Starlette
@@ -86,7 +87,7 @@ def test_native_equivalent_and_compact(library,tmp_path,monkeypatch):
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
         name_map = {s['function']['name'] for s in schemas}
         assert WORKSPACE_TOOLS.keys() <= name_map
-        results = [json.loads(m['content']) for m in messages if m['role']=='tool']
+        results = [decode_tool_result(m['content']) for m in messages if m['role']=='tool']
         assert hidden not in json.dumps(messages)
         assert 'Hidden path' not in json.dumps(messages) and 'hidden marker' not in json.dumps(messages)
         index = len(results)
@@ -259,7 +260,7 @@ def test_invisible_objects_and_unknown_objects_have_same_errors(library):
     topic, docs, hidden = corpus(library)
     unknown = '00000000-0000-4000-8000-000000000001'
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
-        results = [json.loads(message['content']) for message in messages if message['role']=='tool']
+        results = [decode_tool_result(message['content']) for message in messages if message['role']=='tool']
         if not results:
             return step([('hidden','inspect_document',{'id':hidden}),
                          ('unknown','inspect_document',{'id':unknown}),

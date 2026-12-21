@@ -11,7 +11,9 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .library import now
+from .agent.task_service import TaskKind
 from .providers import ProbeError
+from .model_profiles import chat_config
 from .retrieval import json_completion, query_terms
 from .search import fingerprint
 
@@ -101,7 +103,7 @@ def parse_metadata_result(raw, allowed, support=None):
 
 def complete(config, key, instruction, value):
     try:
-        return json_completion(config, key, instruction, value, max_tokens=4096, structured=True)
+        return json_completion(config, key, instruction, value, max_tokens=4096, structured=True, kind=TaskKind.DOCUMENT_ENRICHMENT)
     except ProbeError as error:
         if error.code == 'INVALID_RESPONSE':
             raise EnrichmentError('ENRICHMENT_RESPONSE_INVALID') from None
@@ -247,9 +249,8 @@ class Enrichments:
                 conn.execute("UPDATE tasks SET status='cancelled',stage='CANCELLED',updated_at=? WHERE kind='enrich' AND status IN ('queued','running')",(now(),))
             return self.settings()
 
-    def config(self):
-        rows=self.library.rows("SELECT base_url,model,version FROM provider_configs WHERE kind='chat'")
-        return rows[0] if rows else None
+    def config(self, profile_id=None):
+        return chat_config(self.library,profile_id)
 
     def pending(self):
         prefs=self.settings()
@@ -258,10 +259,10 @@ class Enrichments:
         rows=self.library.rows("SELECT d.id FROM documents d WHERE d.deleted_at IS NULL AND d.created_at>=? AND d.extraction_status IN ('ready','partial') AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.kind='enrich' AND t.target_id=d.id) ORDER BY d.created_at LIMIT 10",(prefs['enabled_at'],))
         return {'items':[r['id'] for r in rows]}
 
-    def start(self,identity,key,version,automatic=False,regenerate=False):
+    def start(self,identity,key,version,automatic=False,regenerate=False,profile_id=None):
         with self.db.write() as conn:
             assert_idle(conn)
-            doc=self.library.document(identity); config=self.config(); prefs=self.settings()
+            doc=self.library.document(identity); config=self.config(profile_id); prefs=self.settings()
             if not config: raise HTTPException(409,detail='CONFIG_MISSING')
             if not key: raise HTTPException(409,detail='KEY_MISSING')
             if config['version']!=version: raise HTTPException(409,detail='CONFIG_CHANGED')
@@ -282,7 +283,7 @@ class Enrichments:
         task=self.library.task(task_id); doc=self.library.document(identity)
         if self.closing.is_set(): raise ProbeError('INTERRUPTED')
         if task['status'] not in ('queued','running'): raise ProbeError('CANCELLED')
-        if self.config()!=snapshot['config']: raise ProbeError('CONFIG_CHANGED')
+        if self.config(snapshot['config'].get('profile_id'))!=snapshot['config']: raise ProbeError('CONFIG_CHANGED')
         if doc['extraction_version']!=snapshot['extraction_version'] or doc['version']!=snapshot['document_version']: raise ProbeError('MATERIAL_CHANGED')
         if snapshot['automatic'] and (not self.settings()['enabled'] or self.settings()['version']!=snapshot['preferences_version']): raise ProbeError('CANCELLED')
         match=re.fullmatch(r'SUMMARIZING_(\d+)_OF_(\d+)',stage)
@@ -414,8 +415,9 @@ def router(service):
     @api.get('/documents/{identity}')
     def view(identity:UUID,enrichment_id:int|None=None): return service.view(str(identity),enrichment_id)
     @api.post('/documents/{identity}/generate')
-    def generate(identity:UUID,value:Generate,x_chat_key:str=Header(default=''),x_chat_version:int=Header(default=0)):
-        return service.start(str(identity),x_chat_key,x_chat_version,value.automatic,value.regenerate)
+    def generate(identity:UUID,value:Generate,x_chat_key:str=Header(default=''),x_chat_version:int=Header(default=0),
+                 x_chat_profile:UUID|None=Header(default=None)):
+        return service.start(str(identity),x_chat_key,x_chat_version,value.automatic,value.regenerate,x_chat_profile)
     @api.post('/documents/{identity}/cancel')
     def cancel(identity:UUID): return service.cancel(str(identity))
     @api.post('/documents/{identity}/apply-selection')

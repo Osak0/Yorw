@@ -16,3 +16,8 @@
 .chat-compose textarea{width:100%;min-height:56px;max-height:140px;resize:none;display:block;border:1px solid var(--control-line);border-radius:6px;padding:8px;margin-top:4px;font:inherit}
 .chat-compose-actions{display:flex;align-items:center;gap:8px;margin-top:6px}.chat-compose-actions .chat-hint{margin-right:auto;color:var(--muted);font-size:12px}
 .chat-compose .primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.research-workspace.document-research{border:0;min-width:0}
+.document-research .research-toolbar,.document-research .research-messages{padding-inline:8px}
+.document-research .research-toolbar strong{max-width:100%;flex:1 1 150px}
+.document-research .chat-history-search{flex:1 1 180px;min-width:0}
+.document-research .chat-history-search input{width:100%}

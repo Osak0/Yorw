@@ -1,5 +1,9 @@
 @import './light.css';
 @import './dark.css';
+@import './jade.css';
+@import './indigo.css';
+@import './wisteria.css';
+
 @import './typography.css';
 @import './controls.css';
 

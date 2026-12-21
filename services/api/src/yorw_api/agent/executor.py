@@ -5,7 +5,8 @@ from fastapi import HTTPException
 from ..providers import ProbeError
 from ..tool_errors import ToolFault
 from ..tool_protocol import ToolCall
-from .policy import authorize, MAX_CALLS, MAX_CORRECTIONS
+from .policy import authorize, MAX_CORRECTIONS
+from .tool_result import encode
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class ToolResult:
     execution: dict
 
     def message(self, call_id):
-        return {'role':'tool','tool_call_id':call_id,'content':json.dumps(self.data,ensure_ascii=False)}
+        return {'role':'tool','tool_call_id':call_id,'content':encode(self.data)}
 
 
 class Executor:
@@ -61,7 +62,7 @@ class Executor:
 
         budget.calls += 1
         signature=self.signature(call)
-        if budget.calls>MAX_CALLS:raise ProbeError('TOOL_LIMIT_EXCEEDED')
+        if budget.calls>budget.max_calls:raise ProbeError('TOOL_LIMIT_EXCEEDED')
         fault,result,status=call.fault,None,'error' if call.fault else 'ok'
         if signature in failed:
             if failed[signature] in ('INVALID_TOOL_ARGUMENTS','INVALID_ARGUMENT'):

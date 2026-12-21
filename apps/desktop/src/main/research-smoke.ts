@@ -1,3 +1,4 @@
+import {decodeToolFixture} from './model-tool-fixture'
 import {createServer} from 'node:http'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -5,13 +6,28 @@ import {randomUUID} from 'node:crypto'
 import type {BrowserWindow} from 'electron'
 import type {Backend} from './backend'
 import type {Providers} from './providers'
+import {runHouseMemorySmoke,seedHouseMemoryFixtures} from './research-memory-smoke'
 export async function runResearchSmoke(window:BrowserWindow,backend:Backend,providers:Providers,folder:string){
  let requests=0,embeddingCalls=0,webDecisions=0
+ let recallCapture:{question:string;guide:string;memory:string}|null=null
  const server=createServer(async(req,res)=>{const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));const data=JSON.parse(Buffer.concat(chunks).toString());requests++
   if(req.url?.endsWith('/embeddings')){
    embeddingCalls++
    res.writeHead(200,{'Content-Type':'application/json'})
    res.end(JSON.stringify({data:data.input.map((_:string,index:number)=>({index,embedding:[1,0]}))}))
+   return
+  }
+  const lastUser=[...(data.messages??[])].reverse().find((m:any)=>m.role==='user')?.content
+  if(typeof lastUser==='string'&&lastUser.includes('House recall fixture question')){
+   const text=(m:any)=>typeof m.content==='string'?m.content:''
+   recallCapture={
+    question:lastUser,
+    guide:data.messages.filter((m:any)=>m.role==='system'&&text(m).startsWith('用户研究指引')).map(text).join('\n'),
+    memory:data.messages.filter((m:any)=>m.role==='user'&&text(m).startsWith('[自动召回的历史背景')).map(text).join('\n')
+   }
+   res.writeHead(200,{'Content-Type':'text/event-stream'})
+   res.write('data: '+JSON.stringify({choices:[{delta:{content:'House recall fixture acknowledged.'},finish_reason:'stop'}]})+'\n\n')
+   res.end('data: [DONE]\n\n')
    return
   }
   const results=data.messages.filter((m:any)=>m.role==='tool'),actual=!!data.tools.find((t:any)=>t.function.name==='read_local').function.parameters.properties.handle
@@ -23,7 +39,7 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
     emit({tool_calls:calls.map(([name,args],index)=>({index,id:'metadata-'+index,type:'function',
       function:{name,arguments:JSON.stringify(args)}}))},'tool_calls')
    }else{
-    emit({content:results.every((r:any)=>JSON.parse(r.content).code==='WEB_DENIED')?'Local fallback only':'Unexpected response'},'stop')
+    emit({content:results.every((r:any)=>decodeToolFixture(r.content).code==='WEB_DENIED')?'Local fallback only':'Unexpected response'},'stop')
    }
    res.end('data: [DONE]\n\n')
    return
@@ -34,14 +50,14 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
     emit({tool_calls:args.map((value,index)=>({index,id:'web-fixture-'+index,type:'function',
      function:{name:index?'web_fetch':'web_search',arguments:JSON.stringify(value)}}))},'tool_calls')
    }else{
-    webDecisions=results.filter((r:any)=>JSON.parse(r.content).code==='WEB_DENIED').length
+    webDecisions=results.filter((r:any)=>decodeToolFixture(r.content).code==='WEB_DENIED').length
     emit({content:'Both public requests declined.'},'stop')
    }
    res.end('data: [DONE]\n\n')
    return
   }
   if(results.length<2){const name=results.length?'read_local':'search_local';let args:any={query:'fixture'}
-   if(results.length){const found=JSON.parse(results[0].content).items[0];args=actual?{handle:found.handle}:{id:found.id}}
+   if(results.length){const found=decodeToolFixture(results[0].content).items[0];args=actual?{handle:found.handle}:{id:found.id}}
    const raw=JSON.stringify(args);emit({tool_calls:[{index:0,id:'call-'+results.length,type:'function',function:{name,arguments:raw.slice(0,3)}}]});emit({tool_calls:[{index:0,function:{arguments:raw.slice(3)}}]},'tool_calls')
   }else{emit({content:actual?'The folder 验收目录 holds the fixture.pdf evidence ':'violet-42 '});await new Promise(r=>setTimeout(r,actual?2200:180));emit({content:'[S1].'},'stop')}
   res.end('data: [DONE]\n\n')
@@ -151,12 +167,13 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100))}throw Error(label)}
    const click=text=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent===text);if(!b)throw Error(text);b.click()}
    click('研究记忆');await wait(()=>document.querySelector('[aria-label="用户研究指引"]'),'MEMORY_OPEN')
-   const input=document.querySelector('[aria-label="用户研究指引"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Prefer owned controlled experiments');input.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,100));click('保存指引')
+   const input=document.querySelector('[aria-label="用户研究指引"]');await wait(()=>!input.disabled,'MEMORY_READY');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Prefer owned controlled experiments');input.dispatchEvent(new Event('input',{bubbles:true}));await wait(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='保存指引');return b&&!b.disabled},'SAVE_GUIDE_READY');click('保存指引')
    await wait(async()=>{const r=await window.yorw.researchMemory.view('global');return r.ok&&r.value.guide==='Prefer owned controlled experiments'},'SAVE_MEMORY')
    let memory=(await window.yorw.researchMemory.view('global')).value
    await window.yorw.researchMemory.edit({scope_key:'global',version:memory.content_version,text:'Owned candidate to correct'})
    click('重新载入');await wait(()=>[...document.querySelectorAll('.memory-content article')].some(e=>e.textContent.includes('Owned candidate')),'PIN')
-   click('纠正');await wait(()=>document.querySelector('[aria-label="纠正研究背景"]'),'CORRECTION')
+   const owned=[...document.querySelectorAll('.memory-content article')].find(e=>e.textContent.includes('Owned candidate to correct'))
+   const correctOwned=owned&&[...owned.querySelectorAll('button')].find(b=>b.textContent==='纠正');if(!correctOwned)throw Error('CORRECT_BUTTON');correctOwned.click();await wait(()=>document.querySelector('[aria-label="纠正研究背景"]'),'CORRECTION')
    const correction=document.querySelector('[aria-label="纠正研究背景"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(correction,'Corrected owned candidate');correction.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,100));click('保存纠正')
    await wait(async()=>{const r=await window.yorw.researchMemory.view('global');return r.value.entries.some(e=>e.text_md==='Corrected owned candidate')},'CORRECTED')
    window.confirm=()=>true;await wait(()=>[...document.querySelectorAll('.memory-content article')].some(e=>e.textContent.includes('Corrected owned candidate')),'CORRECT_RENDERED')
@@ -174,10 +191,19 @@ export async function runResearchSmoke(window:BrowserWindow,backend:Backend,prov
    const exported=await window.yorw.researchMemory.export('global');if(!exported.ok)throw Error('EXPORT')
    return {guideSaved:true,corrected:true,forgotten:true,journalVisible:true,settingsVisible:true,exported:true}
   })()`)
+  await window.webContents.executeJavaScript(`[...document.querySelectorAll('.memory-panel nav button')].find(b=>b.textContent==='背景与指引').click()`)
+  await new Promise(r=>setTimeout(r,200))
   for(const width of [1024,1440]){window.setSize(width,800);await new Promise(r=>setTimeout(r,250));await writeFile(join(folder,`research-memory-${width}.png`),(await window.webContents.capturePage()).toPNG())}
   await window.webContents.executeJavaScript(`[...document.querySelectorAll('.memory-panel button')].find(b=>b.textContent==='关闭').click()` )
   await writeFile(join(folder,'research-memory-smoke.json'),JSON.stringify(memoryProof,null,2))
   for(const width of [1024,1280,1440]){window.setSize(width,800);await new Promise(r=>setTimeout(r,250));const metrics=await window.webContents.executeJavaScript(`({overflow:document.documentElement.scrollWidth>innerWidth,height:document.querySelector('.research-messages').clientHeight})`);if(metrics.overflow||metrics.height<180)throw Error('LAYOUT');await writeFile(join(folder,`research-${width}.png`),(await window.webContents.capturePage()).toPNG())}
+  const houseTopicId=randomUUID()
+  const houseTopic=await backend.request('/v1/topics','POST',{id:houseTopicId,title:'House 研究专题夹具',parent_id:null})
+  if(houseTopic?.topic?.id!==houseTopicId)throw Error('HOUSE_TOPIC_FIXTURE')
+  await seedHouseMemoryFixtures(folder,imported.document.id,houseTopicId)
+  const seededView=await backend.request('/v1/research-memory/global')
+  const houseDocumentTitle=seededView.documents?.find((doc:any)=>doc.id===imported.document.id)?.title||imported.document.title||'fixture.pdf'
+  await runHouseMemorySmoke(window,backend,folder,{topicId:houseTopicId,topicTitle:'House 研究专题夹具',documentId:imported.document.id,documentTitle:houseDocumentTitle},()=>recallCapture)
   const webProof=await window.webContents.executeJavaScript(`(async()=>{
    const visible=element=>element.getClientRects().length>0
    const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text&&visible(b))

@@ -1,4 +1,4 @@
-import {Plus} from 'lucide-react'
+import {Plus,X} from 'lucide-react'
 import React,{useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {Attachment,DocumentRecord,CollaborationProposal} from '../shared/status'
@@ -9,7 +9,7 @@ const MAX_DOCUMENTS=10
 type Option=DocumentRecord & {path:string}
 const statuses:Record<string,string>={ready:'已解析',partial:'部分解析',failed:'解析失败，请重新解析',pending:'等待解析',running:'正在解析',unsupported:'暂不支持该格式',empty:'无可读正文'}
 
-export function ResearchAttachments({value,onChange,disabled}:{value:Attachment[];onChange:(next:Attachment[])=>void;disabled?:boolean}){
+export function ResearchAttachments({value,onChange,disabled,anchorId}:{anchorId?:string|null;value:Attachment[];onChange:(next:Attachment[])=>void;disabled?:boolean}){
  const dialog=useRef<HTMLDialogElement>(null)
  const [documents,setDocuments]=useState<Option[]>([])
  const [query,setQuery]=useState(''),[message,setMessage]=useState('')
@@ -30,9 +30,9 @@ export function ResearchAttachments({value,onChange,disabled}:{value:Attachment[
   else if(draft.length>=MAX_DOCUMENTS)setMessage('每次最多选择 10 篇，请先移除一篇。')
   else setDraft([...draft,{id:doc.id,original_name:doc.original_name}])
  }
- const matches=documents.filter(d=>[d.original_name,d.title,d.path].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+ const matches=documents.filter(d=>d.id!==anchorId).filter(d=>[d.original_name,d.title,d.path].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  return <>
-  {!!value.length&&<div className="attach-chips">{value.map(d=><button type="button" key={d.id} disabled={disabled} title={d.original_name} aria-label={'移除 '+d.original_name} onClick={()=>onChange(value.filter(item=>item.id!==d.id))}>{d.original_name} ×</button>)}</div>}
+  {!!value.length&&<div className="attach-chips">{value.map(d=><button type="button" key={d.id} disabled={disabled} title={d.original_name} aria-label={'移除 '+d.original_name} onClick={()=>onChange(value.filter(item=>item.id!==d.id))}><span>{d.original_name}</span><X size={15} aria-hidden="true"/></button>)}</div>}
   <button type="button" className="attach-open" aria-label="选择文献" title="选择文献" disabled={disabled} onClick={()=>void open()}><Plus size={18}/></button>
   {typeof document!=='undefined'&&createPortal(<dialog ref={dialog} className="attach-dialog" aria-label="选择 Storage 文献">
     <header><strong>选择 Storage 文献</strong><span>已选 {draft.length} / {MAX_DOCUMENTS}</span></header>
@@ -47,8 +47,8 @@ export function ResearchAttachments({value,onChange,disabled}:{value:Attachment[
      })}
      {!matches.length&&!message&&<p>未找到文献</p>}
     </div>
-    <p role="status">{message||'本次仅使用所选文献，发送时会检查研究范围和正文。'}</p>
-    <footer><button type="button" onClick={()=>dialog.current?.close()}>取消</button><button type="button" className="primary attach-done" onClick={()=>{onChange(draft);dialog.current?.close()}}>完成选择</button></footer>
+    <p role="status">{message||(anchorId?'当前文献已包含。追加文献仅用于本轮，发送成功后清空。':'附件仅用于本轮，发送成功后清空。未选附件时按研究范围检索。')}</p>
+    <footer><button type="button" disabled={!draft.length} onClick={()=>{setDraft([]);setMessage('')}}>清空选择</button><button type="button" onClick={()=>dialog.current?.close()}>取消</button><button type="button" className="primary attach-done" onClick={()=>{onChange(draft);dialog.current?.close()}}>完成选择</button></footer>
   </dialog>,document.body)}
  </>
 }

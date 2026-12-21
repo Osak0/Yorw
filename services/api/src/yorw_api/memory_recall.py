@@ -91,12 +91,14 @@ class MemoryRecall:
                 'sources':entry['source_refs'],'private':bool(entry['pinned']),
                 'priority':2 if entry.get('revision_kind')=='correction' else int(bool(entry['pinned']))}
 
-    def prepare(self,scope):
+    def prepare(self,scope,reader=None):
         from .research_tools import ResearchTools
-        reader = ResearchTools(self.memory.library,scope)
+        reader = reader or ResearchTools(self.memory.library,scope)
         key = scope.get('topic_id') if scope['mode']=='topic' else 'global'
         visible = {item['id'] for item in reader.initial['topics']}
-        if key=='global':
+        if reader.selected or reader.document_id:
+            keys = ['global'] if key=='global' else ['global',key]
+        elif key=='global':
             keys = ['global',*(row['scope_key'] for row in self.memory.rows(
                 'SELECT scope_key FROM research_memory_state ORDER BY scope_key') if row['scope_key'] in visible)]
         else:
@@ -109,7 +111,9 @@ class MemoryRecall:
             if state['user_guide'].strip():
                 guides.append({'scope':source,'guide':state['user_guide']})
             entries.extend(self.entry_candidate(item) for item in self.memory.entries(source,scope,tools=reader)
-                           if item['certainty']!='index')
+                           if item['certainty']!='index' and (not (reader.selected or reader.document_id)
+                               or item['source_refs'] or item['event_ids']
+                               or (reader.document_id and item['revision_kind']=='correction')))
         # Index entries have no question-specific evidence. They remain in
         # management and exports, but never fill unused recall budget.
         events = [self.event_candidate(e,key) for e in self.memory.activity(key,limit=100,tools=reader)]
@@ -158,10 +162,15 @@ class MemoryRecall:
                 raise
             return {}
 
-    def context(self,scope,question,credentials=None,check=lambda:None):
+    def context(self,scope,question,credentials=None,check=lambda:None,*,reader=None):
+        attachment_scope = bool(reader and reader.selected)
+        document_scope = bool(reader and reader.document_id)
+        if attachment_scope:
+            credentials = None
         with self.db.lock:
-            key,guides,candidates,versions = self.prepare(scope)
-            if key=='global':
+            key,guides,candidates,versions = self.prepare(scope,reader)
+            mentioned={'global'}
+            if key=='global' and not (attachment_scope or document_scope):
                 mentioned={'global',*(row['id'] for row in self.memory.rows(
                     'SELECT id,title FROM topics WHERE deleted_at IS NULL AND notebook_only=0')
                     if row['title'].strip() and row['title'].casefold() in question.casefold())}
@@ -175,21 +184,22 @@ class MemoryRecall:
 
         def still_valid(items):
             with self.db.lock:
-                _,_,current,live_versions = self.prepare(scope)
+                _,_,current,live_versions = self.prepare(scope,reader)
                 if any(live_versions.get(key)!=version for key,version in versions.items()):
                     raise ProbeError('MEMORY_CHANGED')
                 live = {item['id']:digest(item) for item in current}
                 if any(live.get(item['id'])!=digest(item) for item in items):
                     raise ProbeError('MEMORY_REFRESHED')
 
-        dense = self.semantic(key,question,candidates,credentials,check,still_valid) if terms else {}
+        vector_scope=f'document:{reader.document_id}' if document_scope else key
+        dense = self.semantic(vector_scope,question,candidates,credentials,check,still_valid) if terms else {}
         if credentials:
             try:
                 still_valid(candidates)
             except ProbeError as error:
                 if error.code!='MEMORY_REFRESHED':
                     raise
-                return self.context(scope,question,None,check)
+                return self.context(scope,question,None,check,reader=reader)
         def effective_priority(item):
             return item['priority'] if key!='global' or item['scope'] in mentioned else 0
         candidates.sort(key=lambda item:(-effective_priority(item),
@@ -219,9 +229,9 @@ class MemoryRecall:
             used.update(dependencies)
         return content,versions
 
-    def trace_index(self,scope):
+    def trace_index(self,scope,reader=None):
         with self.db.lock:
-            _,_,current,_ = self.prepare(scope)
+            _,_,current,_ = self.prepare(scope,reader)
         return {item['id']:item for item in current}
 
     @staticmethod

@@ -26,6 +26,17 @@ test('incremental status describes approvals, source reads and pending proposals
  expect(researchStage('stopped',{})).toBe('')
 })
 
+test('a draft distinguishes House inheritance from explicitly local research',()=>{
+ const drafts=decodeDrafts(JSON.stringify([
+  ['home',{text:'',attachments:[],webProviders:[]}],
+  ['new',{text:'',attachments:[],webProviders:['Exa','Crossref','Untrusted','Exa']}],
+  [id,{text:'draft',attachments:[]}],
+ ]))
+ expect(drafts.get('home')?.webProviders).toEqual([])
+ expect(drafts.get('new')?.webProviders).toEqual(['Crossref','Exa'])
+ expect(drafts.get(id)?.webProviders).toBeUndefined()
+})
+
 
 test('memory embedding authorization is separate from document retrieval and skipped for attachments',async()=>{
  const {Research}=await import('../src/main/research')

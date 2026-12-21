@@ -1,0 +1,21 @@
+:root[data-palette="jade"], .theme-swatch[data-palette="jade"] {
+  --canvas: #edf5f1;
+  --surface: #f9fcfa;
+  --sidebar: #f1f8f4;
+  --ink: #19372f;
+  --muted: #456358;
+  --accent: #09634f;
+  --on-accent: #ffffff;
+  --accent-hover: #074d40;
+  --line: #c8dcd2;
+  --control-line: #849f93;
+  --selected: #d4ede2;
+  --hover: #e2f1ea;
+  --success: #087041;
+  --warning: #805000;
+  --warning-bg: #fff3d3;
+  --danger: #b42336;
+  --danger-bg: #fff0f2;
+  --disabled: #61796f;
+  --focus: #00715a;
+}

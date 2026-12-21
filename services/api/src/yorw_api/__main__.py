@@ -40,7 +40,7 @@ def create_app(token: str, database: Database, port: int = 0) -> FastAPI:
     from .research import Research, router as research_router
     from .research_memory import ResearchMemory, router as memory_router
     memory = ResearchMemory(library)
-    research = Research(library, memory=memory)
+    research = Research(library, memory=memory, legacy_chat=chat)
     from .mcp_integration import WorkspaceMCP
     import asyncio
     research.mcp = WorkspaceMCP(token, port)

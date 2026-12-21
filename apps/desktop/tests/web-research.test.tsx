@@ -55,3 +55,20 @@ test('bibliography displays unknown fields and cannot masquerade as primary evid
  expect(html).toContain('作者未知')
  expect(html).toContain('10.1234/test')
 })
+
+test('automatic access keeps Exa credentials out of the task and skips them for a local selection',async()=>{
+ const request=vi.fn()
+ const access=vi.fn(async()=>({version:7,key:'fixture-exa-key'}))
+ const providers={researchCredentials:async()=>({profile_id:task,config_version:1,key:'model-key'})}
+ const service=new Research({request} as unknown as Backend,providers as unknown as Providers,access)
+ const input={request_id:task,scope:{mode:'workspace' as const},question:'test',selected_document_ids:[approval]}
+ await service.ask({...input,web_providers:['Crossref']})
+ expect(access).not.toHaveBeenCalled()
+ expect(request).toHaveBeenLastCalledWith('/v1/research/ask','POST',expect.objectContaining(input),'model-key',undefined,{version:0,key:''})
+ await service.ask({...input,web_providers:['Exa'],skill:{name:'review',instructions:'check evidence'}})
+ expect(access).toHaveBeenCalledOnce()
+ const last=request.mock.calls.at(-1)!
+ expect(last[5]).toEqual({version:7,key:'fixture-exa-key'})
+ expect(last[2].skill.name).toBe('review')
+ expect(JSON.stringify(last[2])).not.toContain('fixture-exa-key')
+})

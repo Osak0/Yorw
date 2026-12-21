@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { Backend } from './backend'
+import {modelCheckKinds,type ModelCheckKind} from '../shared/status'
 import type { ProviderConfig, ProviderInput, ProviderKind, ModelProfile, ProfileInput, ModelDefaults } from '../shared/status'
 
 export class Providers {
@@ -64,12 +65,6 @@ export class Providers {
     this.queue = job
     return job
   }
-  // Main-process only: credentials go directly to the private service, never renderer.
-  async chatCredentials() {
-    await this.queue.catch(() => {})
-    const config = (await this.backend.request('/v1/providers')).items.find((item: ProviderConfig) => item.kind === 'chat') as ProviderConfig | undefined
-    return config ? { version: config.version, key: await this.key(config).catch(() => '') } : {version:0,key:''}
-  }
   async embeddingCredentials() {
     await this.queue.catch(() => {})
     const config = (await this.backend.request('/v1/providers')).items.find((item: ProviderConfig) => item.kind === 'embedding') as ProviderConfig | undefined
@@ -98,6 +93,13 @@ export class Providers {
     const value=await this.backend.request('/v1/research/web/settings')
     try{return {...value,has_key:!!await this.webKey(value.version)}}
     catch{return {...value,has_key:false,key_error:true}}
+  }
+  async researchWebAccess(){
+    await this.queue.catch(()=>{})
+    const value=await this.backend.request('/v1/research/web/settings')
+    if(!value.enabled)return {version:0,key:''}
+    try{return {version:value.version,key:await this.webKey(value.version)}}
+    catch{return {version:0,key:''}} // A locked key must not fall back to anonymous search.
   }
   async webCredentials(){
     await this.queue.catch(()=>{})
@@ -165,6 +167,9 @@ export class Providers {
   profileSave(input:ProfileInput) {return this.serializeProfile(async()=>{
     this.profileId(input?.id)
     if(!Number.isInteger(input.version)||input.version<0||typeof input.base_url!=='string'||typeof input.model!=='string'||typeof input.name!=='string'||(input.key!==undefined&&typeof input.key!=='string')||(input.key?.length??0)>8192||/[\r\n]/.test(input.key??''))throw new Error('INVALID_CONFIG')
+    const {context_window:context,max_output_tokens:output}=input
+    if((context!=null&&(!Number.isSafeInteger(context)||context<512||context>10000000))||
+       (output!=null&&(!Number.isSafeInteger(output)||output<1||output>1000000)))throw new Error('INVALID_CONFIG')
     const old=(await this.profileList()).items.find((p:ModelProfile)=>p.id===input.id) as ModelProfile|undefined
     if((old?.version??0)!==input.version)throw new Error('CONFIG_CONFLICT')
     if(old&&old.base_url!==input.base_url.replace(/\/$/,'')&&!input.clear_key&&!input.key)throw new Error('KEY_REENTRY_REQUIRED')
@@ -175,12 +180,12 @@ export class Providers {
       await mkdir(this.directory,{recursive:true});const temp=join(this.directory,randomUUID()+'.tmp')
       try{await writeFile(temp,await safeStorage.encryptStringAsync(key),{flag:'wx'});await rename(temp,target)}finally{await unlink(temp).catch(()=>{})}
     }else await unlink(target).catch(error=>{if(error.code!=='ENOENT')throw error})
-    const saved=await this.backend.request(`/v1/providers/profiles/${input.id}`,'PUT',{name:input.name,provider:input.provider,base_url:input.base_url,model:input.model,version:input.version})
+    const saved=await this.backend.request(`/v1/providers/profiles/${input.id}`,'PUT',{name:input.name,provider:input.provider,base_url:input.base_url,model:input.model,version:input.version,context_window:input.context_window,max_output_tokens:input.max_output_tokens})
     if(old)await unlink(this.profilePath(old.id,old.version)).catch(()=>{})
     return {...saved,has_key:!!key}
   })}
   profileDefaults(input:ModelDefaults){return this.serializeProfile(async()=>{
-    for(const id of [input.research_id,input.memory_id])if(id!==null)this.profileId(id)
+    for(const id of [input.research_id,input.memory_id,input.generation_id])if(id!==null&&id!==undefined)this.profileId(id)
     return this.backend.request('/v1/providers/profiles/defaults','PUT',input)
   })}
   profileRemove(input:{id:string;version:number}){return this.serializeProfile(async()=>{
@@ -188,8 +193,8 @@ export class Providers {
     const result=await this.backend.request(`/v1/providers/profiles/${input.id}?version=${input.version}`,'DELETE')
     await unlink(this.profilePath(input.id,input.version)).catch(()=>{});return result
   })}
-  profileTest(input:{id:string;kind:'chat'|'tools'}){return this.serializeProfile(async()=>{
-    this.profileId(input.id);if(!['chat','tools'].includes(input.kind))throw new Error('INVALID_CONFIG')
+  profileTest(input:{id:string;kind:ModelCheckKind}){return this.serializeProfile(async()=>{
+    this.profileId(input.id);if(!modelCheckKinds.includes(input.kind))throw new Error('INVALID_CONFIG')
     const item=(await this.profileList()).items.find((p:ModelProfile)=>p.id===input.id) as ModelProfile|undefined
     if(!item)throw new Error('PROFILE_NOT_FOUND')
     return this.backend.request(`/v1/providers/profiles/${input.id}/checks/${input.kind}`,'POST',{},await this.profileKey(item))
@@ -206,6 +211,16 @@ export class Providers {
     const profile=profiles.items.find((item:ModelProfile)=>item.id===chosen) as ModelProfile|undefined
     if(!profile)throw new Error('PROFILE_NOT_FOUND')
     return {profile_id:chosen,config_version:profile.version,key:await this.profileKey(profile)}
+  }
+
+  async generationCredentials(){
+    await this.queue.catch(()=>{})
+    const {items,defaults}=await this.profileList()
+    const identity=defaults.generation_id??defaults.research_id
+    if(!identity)throw new Error('CONFIG_MISSING')
+    const profile=items.find((item:ModelProfile)=>item.id===identity) as ModelProfile|undefined
+    if(!profile)throw new Error('PROFILE_NOT_FOUND')
+    return {profile_id:profile.id,version:profile.version,key:await this.profileKey(profile)}
   }
 
 }

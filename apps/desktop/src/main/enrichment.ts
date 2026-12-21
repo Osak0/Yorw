@@ -27,7 +27,7 @@ if(!input||!Number.isSafeInteger(input.enrichment_id)||input.enrichment_id<1||!N
   return this.backend.request(`/v1/enrichment/documents/${uuid(input.id)}/decide`,'POST',{enrichment_id:input.enrichment_id,action:input.action,value:input.value})
  }
  async generate(id:unknown,automatic=false){
-  const identity=uuid(id),chat=await this.providers.chatCredentials()
+  const identity=uuid(id),chat=await this.providers.generationCredentials()
   return this.backend.request(`/v1/enrichment/documents/${identity}/generate`,'POST',{automatic,regenerate:!automatic},undefined,{chat,embedding:{key:'',version:0}})
  }
  async scan(){

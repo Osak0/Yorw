@@ -6,6 +6,7 @@ from threading import Event, Thread
 from urllib.error import HTTPError
 from uuid import uuid4
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 from test_search_service import running
 
@@ -17,7 +18,7 @@ class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         tools = {t['function']['name'] for t in payload['tools']}
-        results = [json.loads(m['content']) for m in payload['messages'] if m['role']=='tool']
+        results = [decode_tool_result(m['content']) for m in payload['messages'] if m['role']=='tool']
         calls = []
         if 'list_selected_documents' not in tools:
             if not results:

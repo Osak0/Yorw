@@ -1,0 +1,111 @@
+{
+  "selection": {
+    "attachmentsOnly": true,
+    "draftAfterThemeChange": true,
+    "noAutomaticSend": true,
+    "clearedAfterSend": true,
+    "reselectAndRemove": true,
+    "clearAndCancel": true,
+    "skillOnce": true,
+    "model": "owned-fixture",
+    "status": "completed",
+    "error": null,
+    "usage": {
+      "turns": 5,
+      "tool_calls": 8,
+      "corrections": 0,
+      "input_estimate": 18391,
+      "output_estimate": 695,
+      "first_effective_ms": 297,
+      "body_truncated": false
+    },
+    "tools": [
+      {
+        "name": "list_selected_documents",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_document",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_document",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_document",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_local",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_local",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "read_local",
+        "status": "ok",
+        "transport": "mcp"
+      },
+      {
+        "name": "propose_changes",
+        "status": "ok",
+        "transport": "native"
+      }
+    ],
+    "sources": 3,
+    "plans": 1
+  },
+  "steps": {
+    "detail": true,
+    "partial": true,
+    "navigation": true,
+    "undo": true,
+    "house": true
+  },
+  "document-research-smoke": {
+    "sidebar": true,
+    "independent": true,
+    "garden": true,
+    "gardenFollowUp": true,
+    "notes": true,
+    "sourceHighlight": true,
+    "documentIsolation": true,
+    "capabilityWithoutTools": true,
+    "searchFocus": true,
+    "keyboard": true,
+    "narrow": {
+      "inViewport": true,
+      "localScope": true,
+      "controls": true,
+      "theme": "dark",
+      "houseLink": true
+    }
+  },
+  "mcp-composer-smoke": {
+    "outside": true,
+    "escape": true,
+    "homeChoice": true,
+    "expanded": true,
+    "shrank": true,
+    "font": true,
+    "ime": true,
+    "modelRoster": true,
+    "houseLink": true,
+    "accessibilityTree": true,
+    "restored": true,
+    "zoom": true,
+    "themes": [
+      "light",
+      "dark"
+    ]
+  }
+}

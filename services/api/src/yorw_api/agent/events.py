@@ -161,7 +161,8 @@ class EventRecorder:
                          (body,json.dumps(sources,ensure_ascii=False),json.dumps(usage),now(),tid))
             self.event(conn,sid,tid,'completed',counts)
 
-    def fail(self,tid,sid,code):
+    def fail(self,tid,sid,code,diagnostics=None):
         with self.db.write() as conn:
             cursor=conn.execute("UPDATE research_tasks SET status=?,error_code=?,updated_at=? WHERE id=? AND status='running'",('context_changed' if code=='CONTEXT_CHANGED' else 'failed',code,now(),tid))
-            if cursor.rowcount:self.event(conn,sid,tid,'error',{'code':code})
+            if cursor.rowcount:
+                self.event(conn,sid,tid,'error',{'code':code, **({'diagnostics':diagnostics} if diagnostics else {})})

@@ -13,7 +13,7 @@ export const actions = {
   expandRight: PanelRightOpen, attach: Paperclip, send: ArrowUp, stop: Square, retry: RotateCcw,
   copy: Copy, archive: Archive, delete: Trash2, web: Globe, source: BookOpen
 }
-const themes = {light: Sun, dark: Moon, system: Monitor}
+const themes = {light: Sun, dark: Moon, system: Monitor, jade: Sprout, indigo: Moon, wisteria: Sun}
 const objects: Record<WorkspaceTabKind, LucideIcon> = {
   assistant: MessagesSquare, proposal: ListChecks, settings: Settings, document: BookOpen,
   topic: Sprout, 'topic-create': Plus, 'topic-manage': FolderTree, notes: NotebookPen,
@@ -32,7 +32,7 @@ export function Appearance({compact=false}:{compact?:boolean}) {
   const choices = (Object.keys(modes) as Theme[]).map(mode =>
     <button type="button" key={mode} className="ghost" data-mode={mode}
       aria-pressed={mode===current} onClick={()=>setTheme(mode)}>
-      <Icon name={mode}/>{modes[mode]}
+      <span className="theme-swatch" aria-hidden="true" data-palette={mode}><Icon name={mode}/></span>{modes[mode]}
     </button>)
   return compact
     ? <div className="theme-picker"><MoreActions label={'切换主题，当前'+modes[current]} icon={<Icon name={current} size={18}/>}>{choices}</MoreActions></div>

@@ -1,4 +1,5 @@
 import type {PaneWidths} from './panes'
+import type {BudgetEdit,BudgetSettings} from './research-budget'
 export interface MaterialChoice {kind:'assistant'|'settings'|'document'|'note'|'message';id:string;version:string;label:string}
 export interface MaterialInput {kind:'assistant'|'settings'|'document'|'note'|'message';id:string;version:string;segment_ids:string[]}
 export interface SourceRef {source_id:string;title?:string;kind:'document'|'note'|'message'|'wiki';source_object_id:string;source_version:string;excerpt:string;available?:boolean;evidence:{document_id:string;document_title:string;chunk_id?:string|null;physical_page:number|null;block_id?:string|null;block_type?:string|null;section_path?:string[];quote:string;extraction_version:number}[]}
@@ -123,14 +124,21 @@ export interface EnrichmentDecision{id:string;enrichment_id:number;action:'hide'
 export interface EnrichmentView{relation_snapshot:string;relations:{related:unknown[];topics:unknown[]};history:{id:number;created_at:string;extraction_version:number;hidden:number;prompt_version:string}[];document_version:number;metadata:{title:string|null;authors:string[];year:number|null;tags:string[];summary_md:string|null};enrichment:null|{provider:{model?:string};input_metadata:unknown;raw_result?:{links?:{related?:{id:string;title:string;version:number;reason:string}[];topics?:{id:string;title:string;version:number;reason:string}[];new_topics?:{title:string;reason:string}[]};overview:string;tags:string[];metadata?:{title?:string|null;authors?:string[]|null;year?:number|null}};id:number;extraction_version:number;hidden:boolean;stale:boolean;prompt_version:string;created_at:string;coverage:string[];result:{overview:string;research_question:string;method:string;data:string;conclusion:string;limitations:string;tags:string[];synonyms:string[];evidence_ids:string[]};recommendations:{topic_id:string;title:string;reason:string;evidence_ids:string[]}[]};task:null|{status:string;stage:string;error:{code:string;phase?:string;fields?:string[]}|null}}
 export interface EnrichmentBridge{settings():Promise<Result<EnrichmentSettings>>;save(input:EnrichmentSettings):Promise<Result<EnrichmentSettings>>;view(id:string|{id:string;enrichment_id?:number}):Promise<Result<EnrichmentView>>;apply(input:{id:string;enrichment_id:number;version:number;fields:string[];mode:'replace'|'append';operations?:never}|{id:string;enrichment_id:number;version:number;operations:Record<string,string>;relation_snapshot:string}):Promise<Result<DocumentRecord>>;generate(id:string):Promise<Result<unknown>>;cancel(id:string):Promise<Result<EnrichmentView>>;decide(input:EnrichmentDecision):Promise<Result<EnrichmentView>>}
 
-export interface ModelProfile {id:string;name:string;provider:'deepseek'|'kimi'|'glm'|'qwen'|'compatible';base_url:string;model:string;version:number;legacy_version:number|null;has_key?:boolean;key_error?:boolean;chat_check:string|null;tools_check:string|null}
-export interface ModelDefaults {research_id:string|null;memory_id:string|null;version:number}
-export interface ProfileInput {id:string;name:string;provider:ModelProfile['provider'];base_url:string;model:string;version:number;key?:string;clear_key?:boolean}
-export interface ProfileCheck {id:string;profile_id:string;version:number;kind:'chat'|'tools';status:'running'|'completed'|'failed'|'cancelled';result:{ok:boolean;code:string;turns?:number;tool_calls?:number}|null}
-export interface ModelProfilesBridge {list():Promise<Result<{items:ModelProfile[];defaults:ModelDefaults}>>;save(input:ProfileInput):Promise<Result<ModelProfile>>;defaults(input:ModelDefaults):Promise<Result<ModelDefaults>>;remove(input:{id:string;version:number}):Promise<Result<{removed:boolean}>>;test(input:{id:string;kind:'chat'|'tools'}):Promise<Result<{id:string;status:string}>>;check(id:string):Promise<Result<ProfileCheck>>;cancel(id:string):Promise<Result<{cancelled:boolean}>>}
+export interface ModelProfile {id:string;name:string;provider:'deepseek'|'kimi'|'glm'|'qwen'|'compatible';base_url:string;model:string;version:number;legacy_version:number|null;has_key?:boolean;key_error?:boolean;chat_check:string|null;tools_check:string|null;checks?:Partial<Record<ModelCheckKind,ModelCheckResult|null>>;context_window?:number|null;max_output_tokens?:number|null}
+export interface ModelDefaults {research_id:string|null;memory_id:string|null;generation_id?:string|null;version:number}
+export interface ProfileInput {id:string;name:string;provider:ModelProfile['provider'];base_url:string;model:string;version:number;key?:string;clear_key?:boolean;context_window?:number|null;max_output_tokens?:number|null}
+export const modelCheckKinds=['chat','stream','function','tools','multi_tools','json'] as const
+export type ModelCheckKind=typeof modelCheckKinds[number]
+export interface ModelDiagnostics {category?:string;stage?:string;round?:number;http_status?:number;elapsed_ms?:number;request_bytes?:number;profile_version?:number;response_received?:boolean;tool_request_received?:boolean;tools?:string[]}
+export interface ModelCheckResult {ok:boolean;code:string;turns?:number;tool_calls?:number;tested_at?:string;diagnostics?:ModelDiagnostics}
+export interface ProfileCheck {id:string;profile_id:string;version:number;kind:ModelCheckKind;status:'running'|'completed'|'failed'|'cancelled';result:ModelCheckResult|null}
+export interface ModelProfilesBridge {list():Promise<Result<{items:ModelProfile[];defaults:ModelDefaults}>>;save(input:ProfileInput):Promise<Result<ModelProfile>>;defaults(input:ModelDefaults):Promise<Result<ModelDefaults>>;remove(input:{id:string;version:number}):Promise<Result<{removed:boolean}>>;test(input:{id:string;kind:ModelCheckKind}):Promise<Result<{id:string;status:string}>>;check(id:string):Promise<Result<ProfileCheck>>;cancel(id:string):Promise<Result<{cancelled:boolean}>>}
 
-export interface ResearchScope{mode:'workspace'|'topic';topic_id?:string|null}
-export interface ResearchSession{id:string;title:string;scope:ResearchScope;version:number;archived:number;partition:string;created_at:string;updated_at:string}
+export type ResearchScope = {mode:'workspace'|'topic';topic_id?:string|null;document_id?:never}
+ | {mode:'document';document_id:string;topic_id?:never}
+export const webProviders=['Crossref','Exa'] as const
+export type WebProvider=typeof webProviders[number]
+export interface ResearchSession{id:string;title:string;scope:ResearchScope;version:number;archived:number;partition:string;created_at:string;updated_at:string;web_providers?:WebProvider[]|null}
 export interface ResearchSource{citation:string;kind:'document'|'note'|'topic';object_id:string;document_id?:string;title:string;text:string;page?:number;block_id?:string;available:boolean}
 export interface ResearchToolCall{elapsed_ms?:number;permission?:string;citations?:string[];pagination?:Record<string,unknown>;truncated?:boolean;replayed?:boolean;transport?:'native'|'mcp';call_id:string;name:string;status:string;input?:Record<string,unknown>;summary?:Record<string,unknown>|null;error?:{code:string;field?:string;expected?:string;message?:string}|null;correctable?:boolean|null;refs?:{kind:string;id:string;version?:number|string|null}[]}
 export interface ResearchReference{kind:'folder'|'document'|'topic'|'topic_note'|'reading_note';id:string;title:string;path?:string;document_id?:string}
@@ -138,15 +146,18 @@ export interface Attachment {id:string;original_name:string}
 export interface MetadataSettings {enabled:boolean;version:number;provider:'Crossref'}
 export interface WebSettings {enabled:boolean;version:number;provider:'Exa';has_key:boolean;key_error?:boolean}
 export interface WebPending {id:string;task_id:string;provider:'Exa'|'Crossref';tool:'web_search'|'web_fetch'|'lookup_doi'|'search_papers';args:{query?:string;url?:string;doi?:string;year_from?:number;year_to?:number;limit?:number}}
-export interface WebSource {kind?:'metadata';provider?:'Crossref';doi?:string;authors?:string[]|null;authors_truncated?:boolean;venue?:string|null;year?:number|null;work_type?:string|null;citation:string;title:string|null;url:string;domain:string;accessed_at:string;text:string}
+export interface WebSource {kind?:'metadata';provider?:'Crossref';doi?:string;authors?:string[]|null;authors_truncated?:boolean;venue?:string|null;year?:number|null;work_type?:string|null;citation_count?:number|null;citation_count_scope?:string;citation:string;title:string|null;url:string;domain:string;accessed_at:string;text:string}
 export interface MemoryRecallItem{id:string;scope:string;kind:'entry'|'event';text:string;certainty:string;event_ids:number[];sources?:ResearchSource[]}
 export interface MemorySemantic{enabled:boolean;version:number;provider_version:number;configured:boolean;needs_approval:boolean;provider_host:string|null}
-export interface ResearchTask{memory_recall?:MemoryRecallItem[];web_pending?:WebPending[];web_sources?:WebSource[];selected_documents?:Attachment[];selected_document_ids?:string[];references?:ResearchReference[];related_proposal_ids?:string[];id:string;ordinal:number;session_id:string;question:string;body_md:string;status:string;error_code:string|null;sources:ResearchSource[];profile:{model:string;name:string};scope:ResearchScope;usage:{turns?:number;tool_calls?:number;corrections?:number;first_effective_ms?:number|null};tool_calls?:ResearchToolCall[]}
-export interface ResearchView{session:ResearchSession;items:ResearchTask[];before:number|null}
-export interface ResearchAsk{selected_document_ids?:string[];session_id?:string|null;scope:ResearchScope;question:string;request_id:string;profile_id?:string}
+export interface ResearchTask{skill_name?:string;model_diagnostics?:ModelDiagnostics|null;memory_recall?:MemoryRecallItem[];web_pending?:WebPending[];web_sources?:WebSource[];selected_documents?:Attachment[];selected_document_ids?:string[];references?:ResearchReference[];related_proposal_ids?:string[];id:string;ordinal:number;session_id:string;question:string;body_md:string;status:string;error_code:string|null;sources:ResearchSource[];profile:{model:string;name:string};scope:ResearchScope;usage:{turns?:number;tool_calls?:number;corrections?:number;first_effective_ms?:number|null};tool_calls?:ResearchToolCall[]}
+export interface ResearchView{session:ResearchSession;items:ResearchTask[];before:number|null;legacy?:ChatMessage[]}
+export interface ResearchAsk{skill?:{name:string;instructions:string};selected_document_ids?:string[];session_id?:string|null;scope:ResearchScope;question:string;request_id:string;profile_id?:string;web_providers?:WebProvider[]}
 export type WorkspaceAction='status'|'enable'|'disable'|'check'|'revoke'
 export interface WorkspaceService {server:'workspace';enabled:boolean;active:boolean;verified?:boolean;credentials:'per_task';tools:string[]}
 export interface ResearchBridge{
+ setMcp(input:{id:string;expected:WebProvider[]|null;providers:WebProvider[]|null}):Promise<Result<{web_providers:WebProvider[]|null}>>
+ document(id:string):Promise<Result<{session_id:string|null;legacy:ChatMessage[]}>>
+ saveNote(id:string):Promise<Result<{id:string}>>
  metadataSettings():Promise<Result<MetadataSettings>>
  saveMetadataSettings(input:{enabled:boolean;version:number}):Promise<Result<MetadataSettings>>
  webSettings():Promise<Result<WebSettings>>
@@ -154,15 +165,23 @@ export interface ResearchBridge{
  checkWeb():Promise<Result<{ok:boolean;code?:string}>>
  decideWeb(input:{task_id:string;id:string;approved:boolean;provider?:'Exa'|'Crossref'}):Promise<Result<{ok:true}>>
  openWeb(input:{task_id:string;citation:string}):Promise<Result<{opened:boolean}>>
+ budget():Promise<Result<BudgetSettings>>;saveBudget(input:BudgetEdit):Promise<Result<BudgetSettings>>;
  workspaceMcp(action:WorkspaceAction):Promise<Result<WorkspaceService>>;list():Promise<Result<{items:ResearchSession[]}>>;get(input:{id:string;before?:number}):Promise<Result<ResearchView>>;ask(input:ResearchAsk):Promise<Result<{session_id:string;task_id:string}>>;edit(input:{id:string;version:number;scope?:ResearchScope;archived?:boolean;title?:string;partition?:string}):Promise<Result<ResearchSession>>;remove(input:{id:string;version:number}):Promise<Result<{removed:boolean}>>;cancel(id:string):Promise<Result<{stopped:boolean}>>;events(input:{id:string;after:number}):Promise<Result<{items:{sequence:number;task_id:string|null;kind:string;data:Record<string,unknown>;created_at:string}[]}>>}
 
+export type MemoryEntryState='source_invalid'|'user_confirmed'|'auto_organized'|'pending_review'
 export interface MemoryPreferences{enabled:boolean;daily_limit:number;cooldown_seconds:number;turn_threshold:number;event_threshold:number;input_limit:number;version:number}
-export interface MemoryEntry{revision_kind?:string;id:string;text_md:string;certainty:string;pinned?:number;event_ids?:number[];source_refs?:{text?:string;title?:string}[];progress?:{status?:string;next_step?:string}}
-export interface MemoryView{scope_key:string;guide:string;entries:MemoryEntry[];forgotten:MemoryEntry[];exclusions:{object_kind:string;object_id:string}[];events:{id:number;kind:string;object_id:string;summary:string;text?:string;created_at:string}[];content_version:number;summary_version:number;mode:string;guide_estimate:number;memory_limit:number;markdown:string;log_markdown:string;versions:{id:number;content_version:number;created_at:string}[];preferences:MemoryPreferences}
+export interface MemorySourceRef{kind?:string;object_id?:string;document_id?:string;text?:string;title?:string;version?:string;start?:number;hash?:string}
+export interface MemoryEntry{revision_kind?:string;id:string;text_md:string;certainty:string;pinned?:number;event_ids?:number[];source_refs?:MemorySourceRef[];progress?:{status?:string;next_step?:string;category?:string;item?:string};state?:MemoryEntryState;invalid_reason?:string;created_at?:string}
+export interface MemoryForgotten{id:string;text_md:string;certainty:string;created_at?:string;event_ids?:number[]}
+export interface MemoryExclusion{object_kind:string;object_id:string;label?:string;created_at?:string}
+export interface MemoryEvent{id:number;kind:string;object_id:string;summary:string;text?:string;created_at:string;valid?:boolean;excluded?:boolean}
+export interface MemoryDocumentOption{id:string;title:string}
+export interface MemoryViewOptions{q?:string;document_id?:string}
+export interface MemoryView{scope_key:string;guide:string;entries:MemoryEntry[];invalid_entries?:MemoryEntry[];forgotten:MemoryForgotten[];exclusions:MemoryExclusion[];events:MemoryEvent[];documents?:MemoryDocumentOption[];document_id?:string|null;query?:string;content_version:number;summary_version:number;mode:string;guide_estimate:number;memory_limit:number;markdown:string;log_markdown:string;versions:{id:number;content_version:number;created_at:string}[];preferences:MemoryPreferences}
 export interface ResearchMemoryBridge{
  semantic():Promise<Result<MemorySemantic>>
  saveSemantic(input:{enabled:boolean;version:number;provider_version:number}):Promise<Result<MemorySemantic>>
- view(key:string):Promise<Result<MemoryView>>;edit(input:{scope_key:string;version:number;guide?:string;entry_id?:string;text?:string;action?:string;source_kind?:string;source_id?:string;restore_version?:number}):Promise<Result<MemoryView>>;preferences(input:MemoryPreferences):Promise<Result<MemoryPreferences>>;export(key:string):Promise<Result<{exported:boolean}>>}
+ view(key:string,options?:MemoryViewOptions):Promise<Result<MemoryView>>;edit(input:{scope_key:string;version:number;guide?:string;entry_id?:string;text?:string;action?:string;source_kind?:string;source_id?:string;restore_version?:number}):Promise<Result<MemoryView>>;preferences(input:MemoryPreferences):Promise<Result<MemoryPreferences>>;export(key:string):Promise<Result<{exported:boolean}>>}
 
 export interface ProposalNavigation {module:'Storage'|'Garden';tab:string;id:string|null;note_id?:string}
 export interface ProposalDecisionRecord {kind:string;id?:string;created?:boolean;first_kind?:string;first?:string;second_kind?:string;second?:string;navigation?:ProposalNavigation;first_navigation?:ProposalNavigation;second_navigation?:ProposalNavigation;after?:unknown}

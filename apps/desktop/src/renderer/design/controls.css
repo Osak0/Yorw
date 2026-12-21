@@ -48,3 +48,12 @@ button:disabled { color: var(--disabled); background: var(--sidebar); opacity: 1
 .workspace-tabbar .workspace-tab-item:not(.active) { background: transparent }
 .workspace-tabbar .workspace-tab-item:not(.active):hover { background: var(--hover) }
 .workspace-tablist { overflow-y: hidden }
+
+.theme-swatch { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; color:var(--accent); background:var(--selected); border:1px solid var(--line) }
+.theme-swatch[data-palette=light] { color:#3158c9; background:#e7eeff }
+.theme-swatch[data-palette=dark] { color:#8eabff; background:#303f60 }
+.house-appearance .appearance { display:grid; grid-template-columns:repeat(auto-fit,minmax(184px,1fr)); gap:8px }
+.house-appearance .appearance h2 { grid-column:1/-1 }
+.house-appearance .appearance button.ghost { justify-content:flex-start; padding:8px 10px }
+
+.theme-picker .icon-trigger + .workspace-more-content { width:212px }

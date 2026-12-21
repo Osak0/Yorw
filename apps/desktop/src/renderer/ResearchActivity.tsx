@@ -1,5 +1,5 @@
-import React,{useEffect,useState} from 'react'
-import {Copy,RotateCcw,Globe} from 'lucide-react'
+import React,{useState} from 'react'
+import {Copy,RotateCcw} from 'lucide-react'
 import type {ResearchTask,ResearchToolCall} from '../shared/status'
 
 export function activityLabel(calls:ResearchToolCall[]){
@@ -33,7 +33,7 @@ export function ResearchActivity({task}:{task:ResearchTask}){
       {c.elapsed_ms!=null&&' · '+(c.elapsed_ms<0.01?'<0.01':c.elapsed_ms.toFixed(2))+' ms'}
       {c.replayed&&' · 复用结果'}{c.truncated&&' · 已截断'}{c.citations?.map(id=>' ['+id+']')}
     </div>)}
-    <small>{task.profile.name} · {task.profile.model} · {task.scope.mode==='topic'?'专题范围':'工作区范围'}</small>
+    <small>{task.profile.name} · {task.profile.model} · {task.scope.mode==='document'?'本文范围':task.scope.mode==='topic'?'专题范围':'工作区范围'}</small>
   </details>
 }
 
@@ -48,23 +48,4 @@ export function AnswerActions({body,disabled,retry}:{body:string;disabled:boolea
     <button className="ghost" title="重新回答" aria-label="重新回答" disabled={disabled} onClick={retry}><RotateCcw size={16}/></button>
     <small role="status">{message}</small>
   </footer>
-}
-
-export function WebIndicator(){
-  const [label,setLabel]=useState('联网状态未知')
-  useEffect(()=>{
-    let version=0
-    async function update(){
-      const id=++version
-      const [r,meta]=await Promise.all([window.yorw.research.webSettings().catch(()=>null),
-        window.yorw.research.metadataSettings().catch(()=>null)])
-      if(id===version)setLabel(meta?.ok&&meta.value.enabled?(r?.ok&&r.value.enabled?'Exa + Crossref':'Crossref') :
-        !r?.ok||!meta?.ok?'联网状态未知':!r.value.enabled?'联网关闭':
-        r.value.key_error?'联网未就绪':'联网需确认')
-    }
-    void update()
-    window.addEventListener('web-settings-updated',update)
-    return ()=>{version++;window.removeEventListener('web-settings-updated',update)}
-  },[])
-  return <small className="web-indicator" title="在 House 配置联网服务，每次联网都需确认"><Globe size={16}/>{label}</small>
 }

@@ -53,17 +53,22 @@ def create(client):
 
 def test_profiles_defaults_conflicts_and_old_config_independent(client):
     identity,body=create(client)
+    generation,_=create(client)
     root='/v1/providers/profiles'
     assert client.put(root+'/'+identity,json=body).status_code==409
     assert client.put('/v1/providers/chat',json={'base_url':'https://api.deepseek.com','model':'old','version':0}).status_code==200
     values=client.get(root).json()
     assert values['items'][0]['model']=='fixture'
     defaults=values['defaults']
-    assert client.put(root+'/defaults',json={**defaults,'research_id':identity}).status_code==200
+    updated=client.put(root+'/defaults',json={**defaults,'research_id':identity,'generation_id':generation})
+    assert updated.status_code==200 and updated.json()['generation_id']==generation
     assert client.put(root+'/defaults',json=defaults).status_code==409
     assert client.delete(root+'/'+identity+'?version=2').status_code==409
     assert client.delete(root+'/'+identity+'?version=1').status_code==200
     assert client.get(root).json()['defaults']['research_id'] is None
+    assert client.get(root).json()['defaults']['generation_id']==generation
+    assert client.delete(root+'/'+generation+'?version=1').status_code==200
+    assert client.get(root).json()['defaults']['generation_id'] is None
     assert client.get('/v1/providers').json()['items'][0]['model']=='old'
 
 
@@ -143,8 +148,9 @@ def test_schema24_upgrade_copies_chat_without_secrets_and_is_repeatable(tmp_path
     db=Database(workspace,migrations)
     with db.write() as conn:conn.execute("INSERT INTO provider_configs(kind,base_url,model,version,updated_at) VALUES('chat','https://api.deepseek.com','existing',7,'time')")
     db.close();upgraded=Database(workspace)
-    assert upgraded.version==36
+    assert upgraded.version==40
     assert upgraded.connection.execute('SELECT model,legacy_version FROM model_profiles').fetchall()==[('existing',7)]
+    assert upgraded.connection.execute('SELECT generation_id=research_id FROM model_defaults').fetchone()==(1,)
     assert upgraded.connection.execute('SELECT model,version FROM provider_configs').fetchall()==[('existing',7)]
     assert list((workspace.root/'backups').glob('*.sqlite3'))
     upgraded.close();again=Database(workspace)
@@ -185,7 +191,7 @@ def test_actual_sse_search_read_reference_and_invalid_arguments(sse_server):
     url,received=sse_server
     result=tool_probe({'base_url':url,'model':'fixture'},'fixture')
     assert result['turns']==3
-    assert received[1]['messages'][-2]['reasoning_content']=='retained'
+    assert 'reasoning_content' not in received[1]['messages'][-2]
     before=len(received)
     with pytest.raises(ProbeError) as error:tool_probe({'base_url':url,'model':'malformed'},'fixture')
     assert error.value.code=='INVALID_TOOL_ARGUMENTS' and len(received)==before+1

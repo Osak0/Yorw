@@ -110,7 +110,7 @@ def test_connection_failure_revokes_access(mode,expected):
             if mode=='stop':
                 asyncio.get_running_loop().call_later(.02,stop.set)
             with pytest.raises(ProbeError) as fault:
-                await asyncio.to_thread(manager.bind,SimpleNamespace(selected=True),stop,time.monotonic()+.3)
+                await asyncio.to_thread(manager.bind,SimpleNamespace(selected=True,document_id=None),stop,time.monotonic()+.3)
             assert fault.value.code==expected
         assert not manager.routes and not manager.tasks
     asyncio.run(run())

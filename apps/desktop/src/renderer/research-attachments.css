@@ -11,3 +11,7 @@
 .attach-chips button{max-width:min(270px,100%);text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .selection-summary{overflow-wrap:anywhere;min-width:0;max-height:16vh;overflow:auto}
 .proposal-head>div{min-width:0}
+
+.composer-toolbar .attach-chips button { display:inline-flex; align-items:center; gap:6px; min-width:0 }
+.attach-chips button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.attach-chips button svg { flex:none }

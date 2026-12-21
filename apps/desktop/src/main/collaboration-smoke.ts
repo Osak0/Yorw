@@ -1,3 +1,4 @@
+import {decodeToolFixture} from './model-tool-fixture'
 import {createServer} from 'node:http'
 import {readFile,writeFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
@@ -32,7 +33,7 @@ export async function runCollaborationSmoke(window:BrowserWindow,backend:Backend
    if(!results.length)delta={tool_calls:[{index:0,id:'owned-proposal',type:'function',function:{name:'propose_changes',arguments:JSON.stringify({operations:JSON.stringify(operations)})}}]}
    else{delta={content:'已生成研究资料预览，正式资料尚未修改。'};finish='stop'}
   }else if(results.length<2){
-   const name=results.length?'read_local':'search_local',args=results.length?{id:JSON.parse(results[0].content).items[0].id}:{query:'fixture'}
+   const name=results.length?'read_local':'search_local',args=results.length?{id:decodeToolFixture(results[0].content).items[0].id}:{query:'fixture'}
    delta={tool_calls:[{index:0,id:'capability-'+results.length,type:'function',function:{name,arguments:JSON.stringify(args)}}]}
   }else{delta={content:'violet-42 [S1]'};finish='stop'}
   res.writeHead(200,{'Content-Type':'text/event-stream'});res.end('data: '+JSON.stringify({choices:[{delta,finish_reason:finish}]})+'\n\ndata: [DONE]\n\n')

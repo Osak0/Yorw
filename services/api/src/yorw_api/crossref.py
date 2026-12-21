@@ -89,10 +89,13 @@ def normalize(row):
                 break
         except (KeyError,IndexError,TypeError):
             continue
+    count = row.get('is-referenced-by-count')
     return {'provider':'Crossref','kind':'metadata','title':clean(row.get('title')),
             'authors':authors or None,'authors_truncated':len(row.get('author') or [])>50,
             'year':year,'venue':clean(row.get('container-title')),'doi':doi,
             'work_type':clean(row.get('type')),'accessed_at':now(),
+            'citation_count':count if type(count) is int and count>=0 else None,
+            'citation_count_scope':'Crossref registered references for this DOI',
             'url':'https://doi.org/'+quote(doi,safe='/') if doi else None}
 
 
@@ -155,7 +158,7 @@ def fetch(name,args,check):
             time.sleep(wait)
         check()
         _next=time.monotonic()+1
-        with httpx.stream('GET',url,params=params,headers={'User-Agent':'Yorw/0.4.0 (research metadata)'},
+        with httpx.stream('GET',url,params=params,headers={'User-Agent':'Yorw/1.0.0 (research metadata)'},
                           trust_env=False,follow_redirects=False,timeout=10) as response:
             _next=time.monotonic()+cooldown(response.headers,response.status_code)
             if response.status_code==404 and name=='lookup_doi':

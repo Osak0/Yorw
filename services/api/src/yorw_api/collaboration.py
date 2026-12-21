@@ -138,6 +138,13 @@ class Collaboration:
             selected = request.get('selected_documents', [])
             try: tools = ResearchTools(self.library, scope, selected=request.get('selected_document_ids', []))
             except ProbeError: raise HTTPException(409, detail='PROPOSAL_STALE') from None
+            if scope['mode']=='document':
+                anchor, *extras = tools.initial['documents']
+                if (anchor['extraction_version'] != request.get('document_context')
+                        or extras != selected):
+                    raise HTTPException(409, detail='MATERIAL_CHANGED')
+                # Use the same evidence and adoption checks as explicit Garden attachments.
+                selected = tools.initial['documents']
             if selected:
                 if tools.initial['documents'] != selected:
                     raise HTTPException(409, detail='MATERIAL_CHANGED')
@@ -195,12 +202,18 @@ class Collaboration:
         return {**{key: value for key, value in context.items() if key not in ('scope', 'mode')},
                 'scope': signature, 'mode': mode}
 
+    def source_reader(self, origin):
+        scope = self.origin_scope(origin)
+        selected = []
+        if scope['mode']=='document' and origin.get('task_id'):
+            row = self.rows('SELECT request_json FROM research_tasks WHERE id=?',(origin['task_id'],))[0]
+            selected = json.loads(row['request_json']).get('selected_document_ids', [])
+        return ResearchTools(self.library,scope,selected=selected)
+
     def valid_sources(self, sources, origin):
         if not sources: return
-        scope = {'mode': 'workspace'}
-        if origin.get('task_id'):
-            scope = json.loads(self.rows('SELECT scope_json FROM research_sessions WHERE id=(SELECT session_id FROM research_tasks WHERE id=?)', (origin['task_id'],))[0]['scope_json'])
-        tools = ResearchTools(self.library, scope)
+        try: tools = self.source_reader(origin)
+        except ProbeError: raise HTTPException(409, detail='SOURCE_UNAVAILABLE') from None
         if not all(tools.available(s) for s in sources): raise HTTPException(409, detail='SOURCE_UNAVAILABLE')
 
     def preview(self, value, *, sources=None, rewrite_allowed=False):
@@ -354,7 +367,7 @@ class Collaboration:
         except HTTPException: context = {}
         if self.scope_signature(context) != self.scope_signature(guards.get('context') or {}):
             add('context', None, '研究范围或研究背景', 'context_changed')
-        try: tools = ResearchTools(self.library, self.origin_scope(item['origin']))
+        try: tools = self.source_reader(item['origin'])
         except Exception: tools = None
         if tools:
             for source in item.get('sources') or []:

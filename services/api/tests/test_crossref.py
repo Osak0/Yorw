@@ -1,4 +1,5 @@
 import json
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 from fastapi import HTTPException
 from test_library import library
@@ -27,7 +28,7 @@ def test_schema_and_metadata():
     assert crossref.cooldown({'retry-after':'120'},429)>=120
 
 
-@pytest.mark.parametrize('action',['approve','refuse','disable'])
+@pytest.mark.parametrize('action',['approve','refuse','disable','automatic'])
 def test_metadata_grants(library,monkeypatch,action):
     sent=[]
     def fetch(name,args,check):
@@ -36,11 +37,11 @@ def test_metadata_grants(library,monkeypatch,action):
         return {'state':'ok','items':[crossref.normalize({'DOI':DOI,'title':['Test']})]}
     monkeypatch.setattr(crossref,'fetch',fetch)
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
-        results=[json.loads(m['content']) for m in messages if m['role']=='tool']
+        results=[decode_tool_result(m['content']) for m in messages if m['role']=='tool']
         if not results:
             assert 'web_search' not in validators and 'search_papers' in validators
             return step([('doi','lookup_doi',{'doi':DOI})],validators)
-        if action=='approve':
+        if action in ('approve','automatic'):
             assert results[0]['items'][0]['kind']=='metadata'
             return {'role':'assistant','content':'Test [W1]'},[],None
         assert results[0]['state']=='unavailable'
@@ -50,7 +51,11 @@ def test_metadata_grants(library,monkeypatch,action):
         assert not host.web.metadata_settings()['enabled']
         host.web.save_metadata(WebSettings(enabled=True,version=1))
         assert host.web.settings()['version']==1
-        started=host.start(ask(profile(library),'Verify '+DOI),'fixture')
+        started=host.start(ask(profile(library),'Verify '+DOI),'fixture',web_version=0 if action=='automatic' else None)
+        if action=='automatic':
+            assert finish(host,started['session_id'])['items'][-1]['status']=='completed'
+            assert sent==[('lookup_doi',{'doi':DOI})] and not host.web.list_pending(started['task_id'])
+            return
         tid=started['task_id']
         item=pending(host,tid)[0]
         assert not sent and item['provider']=='Crossref' and item['args']=={'doi':DOI}
@@ -80,7 +85,7 @@ def test_mixed_services_and_compaction(library,monkeypatch):
         return {'state':'ok','items':[crossref.normalize({'DOI':f'10.1234/{i}'}) for i in range(10)]}
     monkeypatch.setattr(crossref,'fetch',fetch)
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
-        results=[json.loads(m['content']) for m in messages if m['role']=='tool']
+        results=[decode_tool_result(m['content']) for m in messages if m['role']=='tool']
         if not results:
             return step([('a','web_search',{'query':'website'}),
                          ('b','search_papers',{'query':'AI','limit':10})],validators)

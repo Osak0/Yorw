@@ -8,6 +8,7 @@ from dataclasses import asdict
 from datetime import datetime
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 from statistics import median
@@ -16,7 +17,7 @@ from time import monotonic, sleep
 from uuid import NAMESPACE_URL, uuid5
 
 ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'services/api/src'))
+sys.path.insert(0,os.environ.get('YORW_BENCHMARK_SOURCE',str(ROOT/'services/api/src')))
 from yorw_api.agent.optimization import BASELINE, DEFAULT, normalize_source_labels
 from yorw_api.storage.database import Database
 from yorw_api.storage.workspace import Workspace
@@ -98,16 +99,36 @@ def grade(case,task,library,ids,docs):
             'error':task['error_code']}
 
 
-def evaluate_one(path,case,docs,config,variant,repetition):
+def evaluate_one(path,case,docs,config,variant,repetition,*,source_comparison=False):
     db=Database(Workspace(path))
     library=Library(db)
     ids,scope=load_corpus(library,docs,case)
     pid=uid('profile')
     samples=[]
+    requests=[]
     first=None
     start=monotonic()
     def observed_turn(*args,**kwargs):
         nonlocal first
+        if source_comparison:
+            _,_,messages,schemas,*_=args
+            expected=[]
+            received=[]
+            id_matches=0
+            for message in messages+[{'role':'end'}]:
+                if message['role']=='tool':
+                    received.append(message.get('tool_call_id'))
+                    continue
+                if expected==received and len(set(received))==len(received):
+                    id_matches+=len(received)
+                expected=[call['id'] for call in message.get('tool_calls',[])]
+                received=[]
+            digest=lambda value:sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
+            requests.append({'system_sha256':digest(messages[0]['content']),
+                             'schema_sha256':digest(schemas),'result_ids':sum(m['role']=='tool' for m in messages),
+                             'matching_ids':id_matches,
+                             'web_tools':sorted(s['function']['name'] for s in schemas
+                                                if s['function']['name'] in ('web_search','web_fetch','lookup_doi','search_papers'))})
         original=kwargs.get('on_text')
         def on_text(text):
             nonlocal first
@@ -119,26 +140,72 @@ def evaluate_one(path,case,docs,config,variant,repetition):
         result=stream_turn(*args,**kwargs)
         samples.append(result[2] or {})
         return result
-    host=Research(library,observed_turn,execution=BASELINE if variant=='baseline' else DEFAULT)
+    execution=DEFAULT if source_comparison or variant!='baseline' else BASELINE
+    host=Research(library,observed_turn,execution=execution)
     try:
         with db.write() as conn:
             conn.execute("""INSERT INTO model_profiles(id,name,provider,base_url,model,version,tools_check,updated_at)
                        VALUES(?,'Owned fixture','deepseek',?,?,1,'{"ok":true}','fixture')""",
                        (pid,config['base_url'],config['model']))
-        value=Ask(question=case['question'],scope=scope,request_id=uid('request'),
-                  profile_id=pid,config_version=1)
-        started=host.start(value,config['key'])
-        tid=started['task_id']
-        while monotonic()-start<195:
-            row=library.rows('SELECT status FROM research_tasks WHERE id=?',(tid,))[0]
-            if row['status']!='running':
-                break
-            sleep(.08)
-        else:
+        scoped_web = case['mode'] == 'document-web'
+        denials = []
+        external_attempts = []
+        capability = None
+        options = {}
+        if scoped_web:
+            from yorw_api.providers import ProbeError
+            from yorw_api.web_research import WebSettings
+            def block_dispatch(name,*args):
+                external_attempts.append(name)
+                raise ProbeError('WEB_DISABLED')
+            host.web.provider.request=host.web.metadata.request=block_dispatch
+            host.web.save_metadata(WebSettings(enabled=True,version=1))
+            host.web.save(WebSettings(enabled=True,version=1))
+            scope = {'mode':'document','document_id':ids[1]}
+            options['web_providers'] = ['Crossref']
+
+        def run_question(question,request,**args):
+            value=Ask(question=question,scope=scope,request_id=uid(request),
+                      profile_id=pid,config_version=1,**args)
+            started=host.start(value,config['key'])
+            sid,tid=started['session_id'],started['task_id']
+            deadline=monotonic()+195
+            while monotonic()<deadline:
+                row=library.rows('SELECT status FROM research_tasks WHERE id=?',(tid,))[0]
+                if row['status']!='running':
+                    return host.view(sid)['items'][-1],sid
+                if scoped_web:
+                    for approval in host.view(sid)['items'][-1].get('web_pending',[]):
+                        if approval['id'] not in denials:
+                            host.web.decide(tid,approval['id'],False,'')
+                            denials.append(approval['id'])
+                sleep(.08)
             host.stop(tid)
+            return host.view(sid)['items'][-1],sid
+
+        if scoped_web:
+            capability,sid=run_question('你现在可以联网搜索吗？','capability',**options)
+            options={'session_id':sid}
+        task,_=run_question(case['question'],'request',**options)
         elapsed=monotonic()-start
-        task=host.view(started['session_id'])['items'][0]
         report=grade(case,task,library,ids,docs)
+        if scoped_web:
+            web_tools={name for turn in requests for name in turn['web_tools']}
+            report['conditions'].update(
+                capability=capability['status']=='completed' and not capability['tool_calls'] and 'Crossref' in capability['body_md'],
+                crossref_only=web_tools=={'lookup_doi','search_papers'},
+                rejected=bool(denials) and not task['web_sources'] and any(
+                    (call.get('summary') or {}).get('code')=='WEB_DENIED' for call in task['tool_calls']),
+                no_external_dispatch=not external_attempts)
+            report['success']=all(report['conditions'].values())
+            report['denied_requests']=len(denials)
+        if source_comparison:
+            allowed={ids[i] for i in case['documents']}
+            diagnostics=task.get('model_diagnostics') or {}
+            report.update(model_requests=len(requests),external_requests=0,external_dispatch_attempts=len(external_attempts),wire=requests,
+                          out_of_scope_sources=sum(source.get('document_id') not in allowed for source in task['sources']),
+                          failure_stage=diagnostics.get('stage') or ('task' if task['error_code'] else None),
+                          failure_category=diagnostics.get('category'),http_status=diagnostics.get('http_status'))
         actual=bool(samples) and all(s.get('prompt_tokens') and 'completion_tokens' in s for s in samples)
         usage=task['usage']
         measured=sum(s.get('prompt_tokens',0)+s.get('completion_tokens',0) for s in samples) if actual else None

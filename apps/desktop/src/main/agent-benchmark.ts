@@ -15,8 +15,15 @@ export async function runAgentBenchmark(report:string){
  await mkdir(output)
  let key=(await safeStorage.decryptStringAsync(await readFile(keyFile))).result
  try{
-  const args=[join(root,'scripts/evaluate-agent.py'),'--report-dir',output]
-  if(process.argv.includes('--agent-benchmark-pilot'))args.push('--repetitions','1','--only','A01','A09','A10')
+  const paired=process.argv.includes('--7l-paired')
+  const scoped=process.argv.includes('--7l-scoped')
+  const args=[join(root,paired||scoped?'scripts/evaluate-7l.py':'scripts/evaluate-agent.py'),'--report-dir',output]
+  if(paired){
+   const baseline=process.argv.find(arg=>arg.startsWith('--baseline-root='))?.slice(16)
+   if(!baseline)throw new Error('BASELINE_REQUIRED')
+   args.push('--baseline-root',baseline)
+  }else if(scoped)args.push('--scoped')
+  else if(process.argv.includes('--agent-benchmark-pilot'))args.push('--repetitions','1','--only','A01','A09','A10')
   await new Promise<void>((resolve,reject)=>{
    const job=spawn(join(root,'services/api/.venv/Scripts/python.exe'),args,{windowsHide:true,stdio:['pipe','ignore','ignore']})
    job.once('error',()=>reject(new Error('BENCHMARK_START_FAILED')))

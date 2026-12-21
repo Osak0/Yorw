@@ -16,6 +16,7 @@ from metadata_replay import choose
 from yorw_api.research import Research
 from yorw_api.library import Library
 from yorw_api.storage.database import Database
+from yorw_api.agent.tool_result import decode
 from yorw_api.storage.workspace import Workspace
 from yorw_api.web_research import WebSettings
 
@@ -45,7 +46,7 @@ class Offline:
 
 def policy(config,key,messages,schemas,validators,*args,**kwargs):
     prompt=next(m['content'] for m in reversed(messages) if m['role']=='user')
-    responses=[json.loads(m['content']) for m in messages if m['role']=='tool']
+    responses=[decode(m['content']) for m in messages if m['role']=='tool']
     if not responses:
         action=choose(prompt,schemas)
         if action:

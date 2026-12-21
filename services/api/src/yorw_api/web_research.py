@@ -3,6 +3,7 @@ import json
 import re
 import time
 import unicodedata
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -19,6 +20,17 @@ APPROVAL_SECONDS = 90
 MAX_WEB_CALLS = 8
 SEND_WINDOW_SECONDS = 60
 ABORT_CODES = {'CANCELLED','CONTEXT_CHANGED','CONFIG_CONFLICT','MEMORY_CHANGED','INTERRUPTED','TIMEOUT'}
+WebProvider = Literal['Exa','Crossref']
+
+
+def provider_selection(providers):
+    return None if providers is None else sorted(set(providers))
+
+
+class SessionWebChoice(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    expected: list[WebProvider] | None = Field(max_length=2)
+    providers: list[WebProvider] | None = Field(max_length=2)
 
 
 class WebSettings(BaseModel):
@@ -71,6 +83,12 @@ class WebResearch:
     def config(self,name):
         return self.metadata_settings() if name in crossref.PAPERS else self.settings()
 
+    def snapshot(self, providers=None):
+        with self.db.lock:
+            services=((TOOLS,self.settings()),(crossref.PAPERS,self.metadata_settings()))
+            return {name:settings['version'] for names,settings in services if settings['enabled']
+                    and (providers is None or settings['provider'] in providers) for name in names}
+
 
     def settings(self):
         row = self.host.rows('SELECT enabled,version FROM web_preferences')[0]
@@ -118,14 +136,19 @@ class WebResearch:
 
 
 class WebTask:
-    def __init__(self,service,sid,tid,current):
+    def __init__(self,service,sid,tid,current,*,snapshot=None,ready=lambda: True,automatic_key=None):
+        self.automatic_key=automatic_key
         self.service,self.sid,self.tid,self.current = service,sid,tid,current
-        self.versions = {name:service.config(name)['version'] for name in (*TOOLS,*crossref.PAPERS)
-                         if service.config(name)['enabled']}
         self.db = service.db
+        self.ready = ready
+        self.versions = service.snapshot() if snapshot is None else snapshot
         self.web_calls = 0
         self.grants = {}
+        self.waiting_for_local = set()
         self.sources = []
+
+    def enabled_providers(self):
+        return tuple(dict.fromkeys(self.service.config(name)['provider'] for name in self.versions if self.active(name)))
 
     def active(self,name):
         settings = self.service.config(name)
@@ -138,9 +161,9 @@ class WebTask:
                     lambda args,n=name:crossref.validate(n,args),lambda args:None,transport='mcp',permission='web'))
                 continue
             field = 'query' if name=='web_search' else 'url'
-            text = ('Search public webpages using a short query, after user approval. Results are leads and cannot be cited.'
+            text = ('Search public webpages using a short query when enabled. Results are leads and cannot be cited.'
                     if name=='web_search' else
-                    'Fetch one public URL, after user approval. Only a returned W citation can be used as web evidence.')
+                    'Fetch one public URL when enabled. Only a returned W citation can be used as web evidence.')
             spec = {'type':'object','properties':{field:{'type':'string','maxLength':250 if field=='query' else 1500}},
                     'required':[field],'additionalProperties':False}
             registry.register(ToolSpec(name,text,spec,'web_results' if field=='query' else 'web_source',
@@ -154,6 +177,9 @@ class WebTask:
             for call in calls:
                 if call.name not in self.versions or not self.active(call.name) or call.fault or not isinstance(call.value,dict):
                     continue
+                if not self.ready():
+                    self.waiting_for_local.add(call.id)
+                    continue
                 self.web_calls += 1
                 if self.web_calls > MAX_WEB_CALLS:
                     break
@@ -163,6 +189,13 @@ class WebTask:
                         'state':'waiting','key':''}
                 todo[item['id']] = item
             if not todo:
+                return
+            # An empty string is valid keyless Exa access. None keeps legacy clients interactive.
+            if self.automatic_key is not None:
+                for item in todo.values():
+                    item.update(state='approved',send_by=time.monotonic()+SEND_WINDOW_SECONDS,
+                                key=self.automatic_key if item['provider']=='Exa' else '')
+                    self.grants[item['call_id']]=item
                 return
             self.service.pending[self.tid] = todo
             self.service.host.event(conn,self.sid,self.tid,'web_pending',{'count':len(todo),'timeout_seconds':APPROVAL_SECONDS})
@@ -192,6 +225,10 @@ class WebTask:
     def execute(self,call):
         if not self.active(call.name):
             return {'state':'unavailable','code':'WEB_DISABLED'}
+        if call.id in self.waiting_for_local:
+            self.waiting_for_local.remove(call.id)
+            return {'state':'unavailable','code':'WEB_IDENTIFY_ATTACHMENT_FIRST',
+                    'message':'先读取附件的原文核对论文身份，再进行联网检索。'}
         item = self.grants.pop(call.id,None)
         if not item or item['state']!='approved':
             return {'state':'unavailable','code':('WEB_APPROVAL_EXPIRED' if item and item['state']=='waiting'

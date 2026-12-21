@@ -30,7 +30,9 @@ export class Intelligence{
   const body={...(input.semantic===false?{semantic:false}:{}),kind:input.kind,text:input.text.trim(),target_id:uuid(input.target_id),request_id:uuid(input.request_id),...(input.kind==='draft'?{base_revision_id:uuid(input.base_revision_id),...(input.scope?{scope:input.scope}:{})}:{})}
   const preference=input.semantic===false?await this.preferences():await retrievalConsent(this.backend)
   const [chat,embedding]=await Promise.all([
-   input.kind==='search'?this.backend.request('/v1/providers').then(value=>({key:'',version:value.items.find((c:{kind:string})=>c.kind==='chat')?.version??0})):this.providers.chatCredentials(),
+   input.kind==='search'?Promise.resolve({key:'',version:0}):input.kind==='chat'?
+    this.providers.researchCredentials().then(({profile_id,config_version,key})=>({profile_id,version:config_version,key})):
+    this.providers.generationCredentials(),
    input.semantic!==false&&preference.semantic_enabled&&preference.semantic_decided?this.providers.embeddingCredentials():this.backend.request('/v1/providers').then(value=>({key:'',version:value.items.find((c:{kind:string})=>c.kind==='embedding')?.version??0}))
   ])
   return this.backend.request('/v1/ai/tasks','POST',body,undefined,{chat,embedding})

@@ -1,4 +1,4 @@
-import {MemorySemanticSettings} from './ResearchMemory'
+import {MemorySemanticSettings,ResearchMemoryPanel} from './ResearchMemory'
 import './house.css'
 import {Appearance} from './design/Appearance'
 import {ContextHelp,useSuccessExpiry} from './WorkspaceUI'
@@ -8,10 +8,11 @@ import {WorkspaceMcpPanel} from './WorkspaceMcpPanel'
 import {SettingsIcon} from './SettingsIcon'
 import {EnrichmentSettingsPanel} from './EnrichmentPanel'
 import React, { useEffect, useState } from 'react'
-import type { ParserCapability, ParserSettings, ParserStatus, ProviderConfig, ProviderKind } from '../shared/status'
+import type { ParserCapability, ParserSettings, ParserStatus, ProviderConfig, Topic } from '../shared/status'
 import {WorkspacePanel} from './WorkspacePanel'
 import type {AiPreferences} from '../shared/status'
 
+import {SkillManager} from './SkillMenu'
 import {houseTitles} from '../shared/house-settings'
 import {ChevronRight} from 'lucide-react'
 export function HouseNav({onOpen}:{onOpen:(id:string)=>void}){
@@ -39,9 +40,10 @@ const messages: Record<string, string> = {
   COMPONENT_APPROVAL_REQUIRED:'请重新选择并授权外部程序，然后保存。',
   INSUFFICIENT_BALANCE: '账号余额不足，请检查服务账户', CONNECTED: '连接成功', AUTH_FAILED: '鉴权失败，请检查 API Key 与账号权限', MODEL_OR_ENDPOINT_NOT_FOUND: '模型或接口不存在，请检查地址与模型名', RATE_LIMITED: '服务限流或额度不足，请稍后重试', TIMEOUT: '连接超时，请重试', NETWORK_ERROR: '网络连接失败，请检查网络与服务地址', INVALID_RESPONSE: '服务响应格式不兼容', KEY_MISSING: '请先保存 API Key', CONFIG_MISSING: '请先保存模型配置', CONFIG_CONFLICT: '配置已更新，请重新加载后再保存', INVALID_CONFIG: '配置格式错误，请检查 URL 与模型名', KEY_REENTRY_REQUIRED: '更换服务地址时，请重新输入密钥或选择清除密钥', KEY_UNAVAILABLE: '密钥无法解密，请重新输入', SECURE_STORAGE_UNAVAILABLE: '系统安全存储不可用，无法保存密钥', BACKEND_NOT_READY: '本地服务尚未就绪，请稍后重试', OPERATION_FAILED: '操作失败，请重试；草稿已保留', UPSTREAM_HTTP_ERROR: '服务请求失败，请检查服务状态', RESPONSE_TOO_LARGE: '测试响应过大'
 }
-function ProviderForm({ kind, saved, onSaved }: { kind: ProviderKind; saved?: ProviderConfig; onSaved: (config: ProviderConfig) => void }) {
-  const initialUrl=saved?.base_url ?? (kind==='chat'?'https://api.deepseek.com':'https://open.bigmodel.cn/api/paas/v4')
-  const initialModel=saved?.model ?? (kind==='chat'?'deepseek-flash':'embedding-3')
+function ProviderForm({ saved, onSaved }: { saved?: ProviderConfig; onSaved: (config: ProviderConfig) => void }) {
+  const kind='embedding' as const
+  const initialUrl=saved?.base_url ?? 'https://open.bigmodel.cn/api/paas/v4'
+  const initialModel=saved?.model ?? 'embedding-3'
   const [url, setUrl] = useState(initialUrl)
   const [model, setModel] = useState(initialModel)
   const [key, setKey] = useState('')
@@ -49,7 +51,7 @@ function ProviderForm({ kind, saved, onSaved }: { kind: ProviderKind; saved?: Pr
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState(false)
-  useHouseForm(kind === 'chat' ? 'chat' : 'retrieval', url !== initialUrl || model !== initialModel || !!key || clearKey, async()=>!!(await run(false)))
+  useHouseForm('retrieval', url !== initialUrl || model !== initialModel || !!key || clearKey, async()=>!!(await run(false)))
   const [connection,setConnection]=useState('连接待检测')
   const dirty = url !== saved?.base_url || model !== saved?.model || !!key || clearKey
   async function run(test: boolean):Promise<boolean> {
@@ -79,10 +81,10 @@ function ProviderForm({ kind, saved, onSaved }: { kind: ProviderKind; saved?: Pr
   const hasKey = !!saved?.has_key
   useSuccessExpiry(notice,()=>setNotice(''),notice==='配置已保存，连接状态尚待测试')
   const keyState = clearKey ? '保存后清除' : saved?.key_error ? '不可用' : hasKey ? '已保存' : '未保存'
-  return <section className="provider" aria-label={kind === 'chat' ? '聊天模型配置' : '检索模型配置'}>
-    <h2>{kind === 'chat' ? '配置聊天模型 API' : '配置检索模型 API'}</h2>
-    <p className="provider-note">{kind === 'chat' ? '支持 DeepSeek、Kimi、GLM、Qwen 和兼容 Chat Completions 的服务。' : '支持智谱 embedding-3 和兼容 Embeddings 的服务。'}</p>
-    <fieldset disabled={busy}>{kind === 'embedding' && <button type="button" className="provider-preset" onClick={() => { setUrl('https://open.bigmodel.cn/api/paas/v4'); setModel('embedding-3'); setKey(''); setClearKey(false); setNotice('已填入智谱预设，请核对并输入该服务的密钥后保存。') }}>使用智谱预设</button>}
+  return <section className="provider" aria-label="检索模型配置">
+    <h2>配置检索模型 API</h2>
+    <p className="provider-note">支持智谱 embedding-3 和兼容 Embeddings 的服务。</p>
+    <fieldset disabled={busy}><button type="button" className="provider-preset" onClick={() => { setUrl('https://open.bigmodel.cn/api/paas/v4'); setModel('embedding-3'); setKey(''); setClearKey(false); setNotice('已填入智谱预设，请核对并输入该服务的密钥后保存。') }}>使用智谱预设</button>
       <p className="connection-state">{saved?"配置已保存":"尚未保存配置"} · {dirty?"需保存后检测":connection}</p><div className="provider-fields">
         <label>API Base URL<input value={url} onChange={e => { setUrl(e.target.value); setNotice('') }} placeholder="https://api.example.com/v1" /></label>
         <label>模型名<input value={model} onChange={e => { setModel(e.target.value); setNotice('') }} /></label>
@@ -191,6 +193,22 @@ function ParserPanel({ active }: { active: boolean }) {
   </section>
 }
 
+function MemoryPage({active}:{active:boolean}){
+ const [topics,setTopics]=useState<Topic[]>([])
+ useEffect(()=>{
+  if(!active)return
+  let alive=true
+  void window.yorw.garden.list().then(result=>{if(alive&&result.ok)setTopics(result.value.items)}).catch(()=>{if(alive)setTopics([])})
+  return ()=>{alive=false}
+ },[active])
+ return <section className="house-settings-page house-memory" aria-label="研究记忆">
+  <header className="house-settings-header"><h1>研究记忆</h1></header>
+  <p className="house-memory-intro">管理研究指引与背景，查看依据、修订和排除记录。修改会在 Garden 与 House 之间同步，无需打开研究会话。</p>
+  {active&&<MemorySemanticSettings/>}
+  <ResearchMemoryPanel initialScope="global" topics={topics} embedded active={active} showSemantic={false}/>
+ </section>
+}
+
 export function House({active=true, page, onOpen}:{active?:boolean;page:string;onOpen?:(id:string)=>void}) {
   const [configs, setConfigs] = useState<ProviderConfig[] | null>(null)
   const [notice, setNotice] = useState('正在加载配置…')
@@ -198,7 +216,7 @@ export function House({active=true, page, onOpen}:{active?:boolean;page:string;o
     try { const result = await window.yorw.providers.list(); if (result.ok) { setConfigs(result.value); setNotice('') } else setNotice(messages[result.code] ?? '加载失败') }
     catch { setNotice('加载失败，请重试') }
   }
-  const provider=page==='chat'||page==='retrieval'
+  const provider=page==='retrieval'
   useEffect(() => { if(provider)void load() }, [provider])
   if(page==='appearance')return <section className="house-settings-page house-appearance" aria-label="外观与布局">
     <header className="house-settings-header"><h1>外观与布局</h1></header>
@@ -211,8 +229,7 @@ export function House({active=true, page, onOpen}:{active?:boolean;page:string;o
   if(page==='about')return <section className="house-settings-page"><h1>关于 Yorw</h1><h2>知栖 Yorw</h2>
     <p>Windows 本地优先的科研阅读与知识工作区</p><p>Storage 积累材料，Garden 培育知识，House 管理本机服务与偏好。</p>
     <p>数据位置与导出选项见「数据与导出」。模型和联网服务按各自的设置使用。</p></section>
-  if(page==='memory')return <section className="house-settings-page"><h1>研究记忆</h1>
-    <p>在 Garden 研究助理的「研究记忆」中查看依据、纠正或遗忘记录。</p>
-    {active&&<MemorySemanticSettings/>}</section>
-  return <div className="house-settings-page"><header className="house-settings-header"><h1>{houseTitles[page]}</h1></header>{page==='parsers'&&<><ParserPanel active={active}/><EnrichmentSettingsPanel/></>} {page==='retrieval'&&<AiSettings active={active}/>}{provider&&notice&&<p role="status">{notice}{!configs&&!notice.includes("加载配置")&&<button onClick={()=>void load()}>重试</button>}</p>}{configs&&(page==='chat'||page==='retrieval')&&<ProviderForm kind={page==='chat'?'chat':'embedding'} saved={configs.find(config=>config.kind===(page==='chat'?'chat':'embedding'))} onSaved={saved=>setConfigs(previous=>[...(previous??[]).filter(config=>config.kind!==saved.kind),saved])}/>} {page==='models'&&<ModelProfiles/>}{page==='mcp'&&<WorkspaceMcpPanel active={active} onManageWeb={()=>onOpen?.("web")}/>} {page==='web'&&<WebResearchSettings active={active}/> } {page==='data'&&<WorkspacePanel active={active}/>}</div>
+  if(page==='skills')return <SkillManager/>
+  if(page==='memory')return <MemoryPage active={active}/>
+  return <div className="house-settings-page"><header className="house-settings-header"><h1>{houseTitles[page]}</h1></header>{page==='parsers'&&<><ParserPanel active={active}/><EnrichmentSettingsPanel/></>} {page==='retrieval'&&<AiSettings active={active}/>}{provider&&notice&&<p role="status">{notice}{!configs&&!notice.includes("加载配置")&&<button onClick={()=>void load()}>重试</button>}</p>}{configs&&provider&&<ProviderForm saved={configs.find(config=>config.kind==='embedding')} onSaved={saved=>setConfigs(previous=>[...(previous??[]).filter(config=>config.kind!==saved.kind),saved])}/>} {page==='models'&&<ModelProfiles/>}{page==='mcp'&&<WorkspaceMcpPanel active={active} onManageWeb={()=>onOpen?.("web")}/>} {page==='web'&&<WebResearchSettings active={active}/> } {page==='data'&&<WorkspacePanel active={active}/>}</div>
 }

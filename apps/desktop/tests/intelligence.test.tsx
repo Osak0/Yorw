@@ -12,14 +12,19 @@ const id='12345678-1234-1234-1234-123456789abc'
 
 test('one-submit bridge validates IDs and keeps distinct credentials out of renderer payload',async()=>{
  const request=vi.fn(async(path:string)=>path==='/v1/ai/preferences'?{semantic_enabled:true,semantic_decided:true,version:1}:{id})
- const providers={chatCredentials:vi.fn(async()=>({key:'chat-secret',version:1})),embeddingCredentials:vi.fn(async()=>({key:'embedding-secret',version:2}))}
+ const generationId='12345678-1234-1234-1234-123456789abd'
+ const providers={
+  researchCredentials:vi.fn(async()=>({profile_id:id,key:'research-secret',config_version:1})),
+  generationCredentials:vi.fn(async()=>({profile_id:generationId,key:'generation-secret',version:1})),
+  embeddingCredentials:vi.fn(async()=>({key:'embedding-secret',version:2}))
+ }
  const api=new Intelligence({request} as unknown as Backend,providers as unknown as Providers)
  await api.run({kind:'chat',target_id:id,text:'What does this paper show?',request_id:id})
- expect(request).toHaveBeenLastCalledWith('/v1/ai/tasks','POST',{kind:'chat',target_id:id,text:'What does this paper show?',request_id:id},undefined,{chat:{key:'chat-secret',version:1},embedding:{key:'embedding-secret',version:2}})
+ expect(request).toHaveBeenLastCalledWith('/v1/ai/tasks','POST',{kind:'chat',target_id:id,text:'What does this paper show?',request_id:id},undefined,{chat:{profile_id:id,key:'research-secret',version:1},embedding:{key:'embedding-secret',version:2}})
  await expect(api.run({kind:'search',target_id:'../escape',text:'question',request_id:id})).rejects.toThrow('INVALID_INPUT')
  await expect(api.run({kind:'draft',target_id:id,text:'draft',request_id:id})).rejects.toThrow('INVALID_INPUT')
  await api.run({kind:'draft',target_id:id,text:'draft',request_id:id,base_revision_id:id,scope:'workspace'})
- expect(request).toHaveBeenLastCalledWith('/v1/ai/tasks','POST',{kind:'draft',target_id:id,text:'draft',request_id:id,base_revision_id:id,scope:'workspace'},undefined,{chat:{key:'chat-secret',version:1},embedding:{key:'embedding-secret',version:2}})
+ expect(request).toHaveBeenLastCalledWith('/v1/ai/tasks','POST',{kind:'draft',target_id:id,text:'draft',request_id:id,base_revision_id:id,scope:'workspace'},undefined,{chat:{profile_id:generationId,key:'generation-secret',version:1},embedding:{key:'embedding-secret',version:2}})
  await expect(api.run({kind:'search',target_id:id,text:'question',request_id:id,scope:'topic'})).rejects.toThrow('INVALID_INPUT')
  expect(()=>api.savePreferences({semantic_enabled:'yes' as unknown as boolean,version:1})).toThrow('INVALID_INPUT')
 })

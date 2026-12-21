@@ -4,38 +4,24 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import json
 import re
-import socket
-import time
-import urllib.error
-import urllib.request
 from uuid import UUID, uuid4
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .library import now
-from .providers import NoRedirect, ProbeError
+from .providers import ProbeError
+from .agent.task_service import TaskKind, restricted
 from .source_status import evidence_available
 
 CHAT_OUTPUT_TOKENS = 4096
 DRAFT_OUTPUT_TOKENS = 8192
-MAX_COMPLETION_SECONDS = 180
 
 
 @dataclass
 class StreamState:
     """Safe completion diagnostics; never contains input text or credentials."""
     finish_reason: str | None = None
-
-
-FINISH_ERRORS = {
-    'length': 'OUTPUT_TRUNCATED',
-    'content_filter': 'CONTENT_FILTERED',
-    'insufficient_system_resource': 'UPSTREAM_RESOURCE_UNAVAILABLE',
-    'aborted': 'UPSTREAM_ABORTED',
-    'tool_calls': 'UNSUPPORTED_TOOL_CALL',
-}
 
 
 class Ask(BaseModel):
@@ -46,7 +32,7 @@ class Ask(BaseModel):
 
 
 def stream(config, key, question, sources, *, system=None,
-           max_tokens=CHAT_OUTPUT_TOKENS, continuation=None, state=None, structured_input=None, history_context=None):
+           max_tokens=CHAT_OUTPUT_TOKENS, continuation=None, state=None, structured_input=None, history_context=None, stop=None, kind=None):
     evidence = []
     for index, source in enumerate(sources):
         refs = source.get('evidence') if isinstance(source.get('evidence'), list) else []
@@ -92,50 +78,8 @@ def stream(config, key, question, sources, *, system=None,
             {'role': 'assistant', 'content': continuation},
             {'role': 'user', 'content': '上一条回答因长度限制中断。请从断点直接继续，衔接未完成的句子，不重复已有内容，不添加续写说明。保持原有来源编号，仅使用原先提供的证据。'},
         ])
-    if urlsplit(config['base_url']).hostname == 'api.deepseek.com':
-        payload['thinking'] = {'type':'disabled'}
-    request = urllib.request.Request(config['base_url']+'/chat/completions',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+key})
-    try:
-        with urllib.request.build_opener(NoRedirect).open(request,timeout=20) as response:
-            started, total = time.monotonic(), 0
-            for _ in range(20000):
-                if time.monotonic()-started > MAX_COMPLETION_SECONDS: raise ProbeError('TIMEOUT')
-                line = response.readline(131073)
-                total += len(line)
-                if len(line)>131072 or total>2_000_000: raise ProbeError('RESPONSE_TOO_LARGE')
-                if not line: raise ProbeError('STREAM_INTERRUPTED')
-                if not line.startswith(b'data:'): continue
-                data = line[5:].strip()
-                if data == b'[DONE]':
-                    if state is not None and state.finish_reason is None:
-                        state.finish_reason = 'done'
-                    return
-                event = json.loads(data)
-                if not isinstance(event, dict): raise ProbeError('INVALID_RESPONSE')
-                if 'error' in event: raise ProbeError('INVALID_RESPONSE')
-                choices = event.get('choices',[])
-                if not isinstance(choices, list): raise ProbeError('INVALID_RESPONSE')
-                if not choices: continue
-                if not isinstance(choices[0], dict): raise ProbeError('INVALID_RESPONSE')
-                delta = choices[0].get('delta',{})
-                if not isinstance(delta, dict): raise ProbeError('INVALID_RESPONSE')
-                content = delta.get('content')
-                if content is not None:
-                    if not isinstance(content,str): raise ProbeError('INVALID_RESPONSE')
-                    yield content
-                finish = choices[0].get('finish_reason')
-                if finish:
-                    if not isinstance(finish, str): raise ProbeError('INVALID_RESPONSE')
-                    if state is not None:
-                        state.finish_reason = finish if finish in FINISH_ERRORS or finish == 'stop' else 'unknown'
-                    if finish != 'stop':
-                        raise ProbeError(FINISH_ERRORS.get(finish, 'INVALID_RESPONSE'))
-            raise ProbeError('RESPONSE_TOO_LARGE')
-    except urllib.error.HTTPError as error:
-        raise ProbeError({401:'AUTH_FAILED',403:'AUTH_FAILED',429:'RATE_LIMITED',402:'INSUFFICIENT_BALANCE'}.get(error.code,'UPSTREAM_HTTP_ERROR')) from None
-    except (socket.timeout,TimeoutError): raise ProbeError('TIMEOUT') from None
-    except urllib.error.URLError: raise ProbeError('NETWORK_ERROR') from None
-    except (ValueError,KeyError,IndexError,TypeError): raise ProbeError('INVALID_RESPONSE') from None
+    kind=kind or (TaskKind.TOPIC_DRAFT if max_tokens>CHAT_OUTPUT_TOKENS else TaskKind.LEGACY_CHAT)
+    yield from restricted(kind,config,key,payload['messages'],max_tokens,stop=stop,state=state)
 
 
 class Chat:
@@ -147,9 +91,9 @@ class Chat:
         with self.db.write() as conn:
             conn.execute("UPDATE messages SET status='interrupted',error_code='INTERRUPTED' WHERE status='running'")
 
-    def config(self):
-        rows = self.library.rows("SELECT base_url,model,version FROM provider_configs WHERE kind='chat'")
-        return rows[0] if rows else None
+    def config(self,profile_id=None):
+        from .model_profiles import chat_config
+        return chat_config(self.library,profile_id)
 
     def message(self, identity):
         with self.db.lock:
@@ -176,11 +120,11 @@ class Chat:
     def list(self, document_id):
         return {'items':[self.message(row['id']) for row in self.library.rows('SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.document_id=? ORDER BY m.created_at,m.id',(document_id,))]}
 
-    def start(self, document_id, value, key):
+    def start(self, document_id, value, key, profile_id=None):
         if not key: raise HTTPException(409,detail='KEY_MISSING')
         self.search.ensure_segments(document_id)
         with self.db.write() as conn:
-            config = self.config()
+            config = self.config(profile_id)
             if not config: raise HTTPException(409,detail='CONFIG_MISSING')
             if config['version']!=value.config_version: raise HTTPException(409,detail='CONFIG_CHANGED')
             self.library.document(document_id)
@@ -204,7 +148,7 @@ class Chat:
     def _check(self, identity, config):
         item = self.message(identity)
         if item['status']!='running': raise ProbeError('CANCELLED')
-        if self.config()!=config: raise ProbeError('CONFIG_CHANGED')
+        if self.config(config.get('profile_id'))!=config: raise ProbeError('CONFIG_CHANGED')
         if not all(s['available'] for s in item['sources']): raise ProbeError('INDEX_SOURCE_CHANGED')
         return item
 
@@ -233,7 +177,7 @@ class Chat:
         finally:
             if item:
                 try:
-                    can_summarize = self.message(identity)['status'] == 'completed' and self.config() == config
+                    can_summarize = self.message(identity)['status'] == 'completed' and self.config(config.get('profile_id')) == config
                     self.memory.maintain(item['document_id'], config if can_summarize else None, key if can_summarize else '')
                 except Exception:
                     pass  # Derived memory/export errors never overwrite answer status.
@@ -245,7 +189,7 @@ class Chat:
             existing = self.library.rows('SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.document_id=? AND m.request_id=?', (document_id, request_id))
             if existing:
                 return self.message(existing[0]['id'])
-            if self.config() != config:
+            if self.config(config.get('profile_id')) != config:
                 raise HTTPException(409, detail='CONFIG_CHANGED')
             if self.library.rows("SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.document_id=? AND m.status='running'", (document_id,)):
                 raise HTTPException(409, detail='CHAT_RUNNING')
@@ -298,7 +242,9 @@ def router(chat):
     @routes.get('/v1/documents/{identity}/chat/history')
     def history(identity: UUID): return chat.memory.view(str(identity))
     @routes.post('/v1/documents/{identity}/chat')
-    def ask(identity: UUID, value: Ask, x_provider_key: str = Header(default='')): return chat.start(str(identity),value,x_provider_key)
+    def ask(identity: UUID, value: Ask, x_provider_key: str = Header(default=''),
+            x_chat_profile: UUID | None = Header(default=None), x_chat_key: str = Header(default='')):
+        return chat.start(str(identity),value,x_chat_key if x_chat_profile else x_provider_key,x_chat_profile)
     @routes.post('/v1/chat/{identity}/cancel')
     def cancel(identity: UUID): return chat.cancel(str(identity))
     @routes.post('/v1/chat/{identity}/note')

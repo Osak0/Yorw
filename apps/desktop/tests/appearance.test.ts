@@ -7,7 +7,7 @@ function luminance(hex:string) {
   return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
 }
 
-for (const mode of ['light','dark']) {
+for (const mode of ['light','dark','jade','indigo','wisteria']) {
   test(mode+' reading and action contrast',()=>{
     const css = readFileSync(new URL('../src/renderer/design/'+mode+'.css',import.meta.url),'utf8')
     const colors = Object.fromEntries([...css.matchAll(/--([\w-]+): #([a-f0-9]{6});/g)]

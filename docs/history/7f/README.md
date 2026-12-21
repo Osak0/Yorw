@@ -2,7 +2,7 @@
 
 2026-12-14 · Windows 本机 · 1b33770 加工作区改动 · schema 36
 
-[逐项数据](results.json) · [复跑步骤](../../development.md#7a7f-综合回归) · [书目与网页检索对照](../7e-metadata.md) · [当前状态](../../../PLAN.md)
+[逐项数据](results.json) · [复跑步骤](../reproduction.md#7a7f-综合回归) · [书目与网页检索对照](../7e-metadata.md) · [当前状态](../../../PLAN.md)
 
 ## 建议先体验这两处变化
 

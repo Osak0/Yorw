@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react'
 
-export const modes = { light: '知栖浅色', dark: '知栖深色', system: '跟随系统' }
+export const modes = { light: '知栖浅色', dark: '知栖深色', system: '跟随系统', jade: '青玉 Chinese Jade', indigo: '靛夜', wisteria: '紫藤' }
 export type Theme = keyof typeof modes
 const key = 'yorw.appearance'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -8,12 +8,13 @@ const listeners = new Set<() => void>()
 let preference: Theme = 'light'
 try {
   const saved = localStorage.getItem(key)
-  if (saved === 'dark' || saved === 'system') preference = saved
+  if (saved && Object.hasOwn(modes,saved)) preference = saved as Theme
 } catch { /* Storage may be unavailable in restricted profiles. */ }
 
 function apply() {
-  document.documentElement.dataset.theme = preference === 'system'
-    ? (media.matches ? 'dark' : 'light') : preference
+  const dark = preference==='dark'||preference==='indigo'||(preference==='system'&&media.matches)
+  document.documentElement.dataset.theme = dark?'dark':'light'
+  document.documentElement.dataset.palette = preference
 }
 apply()
 media.addEventListener('change', apply)

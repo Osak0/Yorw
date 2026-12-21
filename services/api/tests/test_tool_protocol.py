@@ -93,11 +93,11 @@ def test_malformed_stream_fields_are_safe_errors(delta):
 def test_transport_preserves_wrapped_connect_timeout(monkeypatch,reason,expected):
     import time, urllib.error
     from threading import Event
-    from yorw_api import model_transport
+    from yorw_api import model_gateway, model_transport
     class Opener:
         def open(self,*args,**kwargs):
             raise urllib.error.URLError(reason)
-    monkeypatch.setattr(model_transport.urllib.request,'build_opener',lambda *args:Opener())
+    monkeypatch.setattr(model_gateway.urllib.request,'build_opener',lambda *args:Opener())
     with pytest.raises(ProbeError) as error:
         model_transport._stream_turn({'base_url':'https://example.com','model':'fixture'},'fake',[],[],{},Event(),time.monotonic()+30)
     assert error.value.code==expected

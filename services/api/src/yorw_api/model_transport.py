@@ -1,108 +1,48 @@
 """Streaming adapter for client-side tools. No implicit retries or user-data tools."""
-import copy
 import json
-import socket
 import time
-import urllib.error
-import urllib.request
 from threading import Event, Thread, BoundedSemaphore
 from queue import Queue, Empty
-from urllib.parse import urlsplit
-from .providers import NoRedirect, ProbeError, ProviderConfig
+
+from .model_gateway import FINISH_ERRORS, check, complete_text, request_for, response_for, stream_choices
+from .providers import ProbeError
 from .tool_protocol import ToolTurn
 
 
-def check(stop, deadline):
-    if stop.is_set():
-        raise ProbeError("CANCELLED")
-    if time.monotonic() >= deadline:
-        raise ProbeError("TIMEOUT")
+# Allow time for long prefill after a tool result. The task deadline still applies.
+INTERACTIVE_IO_TIMEOUT = 60
 
 
 def _stream_turn(config, key, messages, tools, validators, stop, deadline, max_tokens=4000, on_text=None):
     check(stop, deadline)
-    if not key:
-        raise ProbeError("KEY_MISSING")
-    ProviderConfig(base_url=config['base_url'], model=config['model'], version=0)
-    payload = {'model': config['model'], 'messages': copy.deepcopy(messages),
-               'stream': True, 'max_tokens': max_tokens}
-    if tools:
-        payload['tools'] = tools
-    if urlsplit(config['base_url']).hostname == 'api.deepseek.com':
-        payload['thinking'] = {'type': 'disabled'}
-    request = urllib.request.Request(config['base_url'] + '/chat/completions',
-        data=json.dumps(payload, ensure_ascii=False).encode(),
-        headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
-    turn, usage, reason, size = ToolTurn(max_bytes=1000000), None, None, 0
+    request = request_for(config, key, messages, stream=True, tools=tools, max_tokens=max_tokens)
+    names = [tool['function']['name'] for tool in tools]
+    turn, usage, reason = ToolTurn(max_bytes=1000000), None, None
     try:
-        with urllib.request.build_opener(NoRedirect).open(request, timeout=min(20, max(0.1, deadline-time.monotonic()))) as response:
-            # A watchdog shuts down this response's socket to wake a blocked SSE read.
-            # It never touches another request, and performs no retries.
-            done = Event()
-            raw_socket = getattr(getattr(getattr(response, 'fp', None), 'raw', None), '_sock', None)
-            def interrupt():
-                while not done.wait(.05):
-                    if stop.is_set() or time.monotonic() >= deadline:
-                        if raw_socket is not None:
-                            try: raw_socket.shutdown(socket.SHUT_RDWR)
-                            except OSError: pass
-                        return
-            watcher = Thread(target=interrupt, daemon=True)
-            watcher.start()
-            try:
-                while True:
-                    check(stop, deadline)
-                    line = response.readline(131073)
-                    check(stop, deadline)
-                    size += len(line)
-                    if len(line) > 131072 or size > 2000000:
-                        raise ProbeError('RESPONSE_TOO_LARGE')
-                    if not line:
-                        raise ProbeError('STREAM_INTERRUPTED')
-                    if not line.startswith(b'data:'):
-                        continue
-                    raw = line[5:].strip()
-                    if raw == b'[DONE]':
-                        break
-                    data = json.loads(raw)
-                    if data.get('usage'):
-                        usage = data['usage']
-                    choices = data.get('choices') or []
-                    if not choices:
-                        continue
-                    choice = choices[0]
-                    if reason is not None and choice.get('delta'):
-                        raise ProbeError('INVALID_TOOL_STREAM')
-                    turn.feed(choice.get('delta') or {})
-                    text=(choice.get('delta') or {}).get('content')
-                    if on_text and isinstance(text,str) and text:
-                        on_text(text)
-                    if choice.get('finish_reason'):
-                        reason = choice['finish_reason']
-            finally:
-                done.set()
-                watcher.join(1)
-        message, calls = turn.finish(reason, validators)
-        return message, calls, usage
-    except ProbeError:
+        with response_for(request, stop=stop, deadline=deadline, timeout=INTERACTIVE_IO_TIMEOUT, tool_names=names, config=config) as response:
+            for delta, finish, stats in stream_choices(response, stop, deadline):
+                if stats is not None:
+                    usage = stats
+                if reason is not None and (delta or finish):
+                    raise ProbeError('INVALID_TOOL_STREAM')
+                turn.feed(delta)
+                text = delta.get('content')
+                if on_text and text:
+                    on_text(text)
+                if finish:
+                    reason = finish
+            if reason in FINISH_ERRORS:
+                raise ProbeError(FINISH_ERRORS[reason])
+            message, calls = turn.finish(reason, validators)
+            # No enabled adapter currently requires reasoning replay.
+            message.pop('reasoning_content', None)
+            previous_ids = {item['tool_call_id'] for item in messages if item['role']=='tool'}
+            if any(call.id in previous_ids for call in calls):
+                raise ProbeError('INVALID_TOOL_CALL')
+            return message, calls, usage
+    except ProbeError as error:
+        error.details.setdefault('tool_request_received', bool(turn.calls))
         raise
-    except urllib.error.HTTPError as error:
-        raise ProbeError({401:'AUTH_FAILED',403:'AUTH_FAILED',402:'INSUFFICIENT_BALANCE',429:'RATE_LIMITED',404:'MODEL_OR_ENDPOINT_NOT_FOUND'}.get(error.code,'UPSTREAM_HTTP_ERROR')) from None
-    except (TimeoutError, socket.timeout):
-        check(stop, deadline)
-        raise ProbeError('TIMEOUT') from None
-    except urllib.error.URLError as error:
-        check(stop, deadline)
-        # urllib wraps connect timeouts in URLError; preserve timeout semantics.
-        if isinstance(error.reason, (TimeoutError, socket.timeout)):
-            raise ProbeError('TIMEOUT') from None
-        raise ProbeError('NETWORK_ERROR') from None
-    except OSError:
-        check(stop, deadline)
-        raise ProbeError('NETWORK_ERROR') from None
-    except (ValueError, KeyError, TypeError, IndexError):
-        check(stop, deadline)
-        raise ProbeError('INVALID_RESPONSE') from None
 
 
 _transport_slot = BoundedSemaphore(1)
@@ -156,6 +96,53 @@ def validate_read(value):
     return value
 
 
+def capability_probe(kind, config, key, stop, check_current):
+    if kind in ('chat', 'json'):
+        question = 'Reply OK.' if kind == 'chat' else 'Reply with only the JSON object {"ok": true}.'
+        content = complete_text(config, key, [{'role': 'user', 'content': question}],
+                                json_output=kind == 'json', stop=stop)
+        if kind == 'json':
+            try:
+                result = json.loads(content)
+            except ValueError:
+                raise ProbeError('INVALID_RESPONSE') from None
+            if not isinstance(result, dict) or result.get('ok') is not True:
+                raise ProbeError('INVALID_RESPONSE')
+        return {'ok': True, 'code': 'CONNECTED'}
+
+    deadline = time.monotonic() + 90
+    if kind == 'stream':
+        messages = [{'role': 'user', 'content': 'Reply OK.'}]
+        message, _, _ = stream_turn(config, key, messages, [], {}, stop, deadline, 64)
+        if not message['content'].strip():
+            raise ProbeError('EMPTY_RESPONSE')
+        return {'ok': True, 'code': 'STREAM_CONNECTED'}
+
+    if kind == 'function':
+        messages = [{'role': 'user', 'content': 'Use search_local with the query verification.'}]
+        _, calls, _ = stream_turn(config, key, messages, TOOLS[:1], {'search_local': validate_search}, stop, deadline, 256)
+        if len(calls) != 1 or calls[0].fault or calls[0].value['query'] != 'verification':
+            raise ProbeError('TOOL_PROOF_MISSING')
+        return {'ok': True, 'code': 'FUNCTION_CONNECTED', 'turns': 1, 'tool_calls': 1}
+
+    messages = [{'role': 'user', 'content': (
+        'In one assistant turn, call search_local twice, once with query amber and once with query violet. '
+        'After both results, reply with both verification tokens verbatim.')}]
+    message, calls, _ = stream_turn(config, key, messages, TOOLS[:1], {'search_local': validate_search}, stop, deadline, 512)
+    queries = {call.value['query'] for call in calls if not call.fault}
+    if len(calls) != 2 or queries != {'amber', 'violet'}:
+        raise ProbeError('MULTI_TOOL_PROOF_MISSING')
+    messages.append(message)
+    for call in calls:
+        token = {'amber': 'amber-17', 'violet': 'violet-42'}[call.value['query']]
+        messages.append({'role': 'tool', 'tool_call_id': call.id, 'content': json.dumps({'token': token})})
+    check_current()
+    message, _, _ = stream_turn(config, key, messages, [], {}, stop, deadline, 256)
+    if not all(token in message['content'] for token in ('amber-17', 'violet-42')):
+        raise ProbeError('MULTI_TOOL_PROOF_MISSING')
+    return {'ok': True, 'code': 'MULTI_TOOLS_CONNECTED', 'turns': 2, 'tool_calls': 2}
+
+
 def tool_probe(config, key, stop=None, timeout=180, turn_fn=stream_turn, check_current=None):
     """Three-turn or longer actual search/read/cite cycle, only synthetic material."""
     stop = stop or Event()
@@ -172,7 +159,11 @@ def tool_probe(config, key, stop=None, timeout=180, turn_fn=stream_turn, check_c
         allowance = min(4000, 12000-output_count)
         if estimate > 24000 or input_count + estimate > 80000 or allowance <= 0:
             raise ProbeError('TOKEN_BUDGET_EXCEEDED')
-        message, calls, usage = turn_fn(config,key,messages,TOOLS,{'search_local':validate_search,'read_local':validate_read},stop,deadline,allowance)
+        try:
+            message, calls, usage = turn_fn(config,key,messages,TOOLS,{'search_local':validate_search,'read_local':validate_read},stop,deadline,allowance)
+        except ProbeError as error:
+            error.details.setdefault('round', ordinal + 1)
+            raise
         check(stop, deadline)
         input_count += estimate
         output_count += len(json.dumps(message,ensure_ascii=False).encode())

@@ -54,10 +54,18 @@ export async function themeSmoke(win: BrowserWindow, backend: Backend, folder: s
     if(await run('document.documentElement.dataset.theme')!=='dark') throw Error('restore')
     if(process.argv.includes('--house-smoke')){
       await click('House')
-      await click('聊天模型')
+      await click('检索')
       if(!await run("document.querySelector('.provider-fields label:nth-child(2) input').value==='house-fixture'"))throw Error('configuration restore')
     }
     await shot('restored')
+    await click('Garden')
+    await run("document.querySelector('.research-entry .skill-trigger').click()")
+    await pause()
+    if(!await run("!!document.querySelector('.skill-library[open] [aria-label=\"卸载 smoke-skill\"]')"))throw Error('skill restore')
+    await run("document.querySelector('.skill-library[open] [aria-label=\"卸载 smoke-skill\"]').click()")
+    await pause()
+    if(await run("document.querySelector('.skill-library[open]').textContent.includes('smoke-skill')"))throw Error('skill uninstall')
+    await shot('skill-removed')
     return
   }
   const form=new FormData()
@@ -71,6 +79,37 @@ export async function themeSmoke(win: BrowserWindow, backend: Backend, folder: s
   await pause(1800)
   const themed=await run('!!document.querySelector(".theme-picker")')
   if(!themed) throw Error('theme picker missing')
+  await click('Garden')
+  for(const mode of ['jade','indigo','wisteria']){
+    await run(`document.querySelector('.theme-picker summary').click();document.querySelector('.theme-picker [data-mode="${mode}"]').click()`)
+    await pause()
+    if(!await run(`document.documentElement.dataset.palette==='${mode}'&&localStorage.getItem('yorw.appearance')==='${mode}'`))throw Error('palette '+mode)
+    await shot(mode+'-garden')
+    if(mode==='jade'){
+      await click('House')
+      await run("document.querySelector('.house-entries button').click()")
+      await pause()
+      await shot('jade-appearance')
+      await click('Garden')
+    }
+  }
+  await run(`document.querySelector('.research-entry .skill-trigger').click()`)
+  await pause()
+  await run(`(()=>{
+    const input=document.querySelector('.skill-library[open] input')
+    const data=new DataTransfer()
+    data.items.add(new File(['---\\nname: smoke-skill\\ndescription: 证据复核\\n---\\n列出需要核验的问题。'],'SKILL.md'))
+    input.files=data.files
+    input.dispatchEvent(new Event('change',{bubbles:true}))
+  })()`)
+  await pause()
+  await run("document.querySelector('.skill-library[open] .primary').click()")
+  await pause()
+  await shot('skill-library')
+  await run("document.querySelector('.skill-library[open] .skill-row:last-of-type button').click()")
+  await pause()
+  if(!await run("document.querySelector('.research-entry .skill-trigger').textContent.includes('smoke-skill')"))throw Error('skill selection')
+  const handoffText=('如何核对研究记忆中的引用来源？\n').repeat(18)
   for(const mode of ['light','dark']){
     {
       await run(`document.querySelector('.theme-picker summary').click();document.querySelector('.theme-picker [data-mode="${mode}"]').click()`)
@@ -84,10 +123,11 @@ export async function themeSmoke(win: BrowserWindow, backend: Backend, folder: s
     await click('Garden')
     await checkPage('garden',mode)
     if(mode==='dark')await run(`document.querySelector('[data-tab-key^="assistant:"]').click()`)
-    else await run(`(async()=>{const el=document.querySelector('#research-home-input');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'如何核对研究记忆中的引用来源？');el.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,150));document.querySelector('.research-entry [aria-label="在研究助理中继续编辑"]').click()})()`)
+    else await run(`(async()=>{const el=document.querySelector('#research-home-input');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,${JSON.stringify(handoffText)});el.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,150));document.querySelector('.research-entry [aria-label="在研究助理中继续编辑"]').click()})()`)
     await pause(850)
     if(!await run("!!document.querySelector('[aria-label=研究助理会话]')"))throw Error('assistant')
-    if(!await run(`document.querySelector('.research-host textarea[aria-label="研究问题"]').value==='如何核对研究记忆中的引用来源？'&& !document.querySelector('.research-notice')?.textContent`))throw Error('draft handoff')
+    if(!await run(`document.querySelector('.research-host textarea[aria-label="研究问题"]').value===${JSON.stringify(handoffText)}&& !document.querySelector('.research-notice')?.textContent`))throw Error('draft handoff')
+    if(!await run("document.querySelector('.research-host .skill-trigger').textContent.includes('smoke-skill')"))throw Error('skill handoff')
     await checkPage('assistant',mode)
     await click('House')
     if(!await run("document.querySelectorAll('.house-entries button').length===10&&!document.querySelector('#house-panel > div:not([hidden])')"))throw Error('settings directory')
@@ -125,7 +165,7 @@ export async function themeSmoke(win: BrowserWindow, backend: Backend, folder: s
         const id=await run("document.querySelector('[aria-selected=true][data-tab-key]').dataset.tabKey.split(':')[1]")
         if(!await run("document.querySelector('#house-panel > div:not([hidden]) h1')?.textContent"))throw Error('Missing settings '+id)
         if(await run("!!document.querySelector('.house-nav')"))throw Error('unexpected nav')
-        if(id==='chat'&&!await run("getComputedStyle(document.querySelector('[aria-label=聊天模型配置]')).borderTopWidth==='0px'"))throw Error('duplicate divider')
+
         await shot(mode+'-settings-'+id)
       }
     }
@@ -136,24 +176,24 @@ export async function themeSmoke(win: BrowserWindow, backend: Backend, folder: s
       first.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))
     }`)
     if(!await run("document.activeElement===document.querySelectorAll('.house-entries button')[1]"))throw Error('navigation')
-    await click('聊天模型')
+    await click('检索')
     await run(`{
       const field=document.querySelector('.provider-fields label:nth-child(2) input')
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'local-draft')
       field.dispatchEvent(new Event('input',{bubbles:true}))
     }`)
-    for(const page of ['memory','chat']){
+    for(const page of ['memory','retrieval']){
       await run(`document.querySelector('[data-tab-key="settings:${page}"]').click()`)
       await pause()
     }
     if(!await run("document.querySelector('.provider-fields label:nth-child(2) input').value==='local-draft'"))throw Error('draft lost')
-    await run(`document.querySelector('[data-tab-key="settings:chat"]').parentElement.querySelector('.workspace-tab-close').click()`)
+    await run(`document.querySelector('[data-tab-key="settings:retrieval"]').parentElement.querySelector('.workspace-tab-close').click()`)
     await pause()
     await click('放弃并关闭')
     await click('House')
-    await click('聊天模型')
+    await click('检索')
     await run(`{
-      const fields=document.querySelectorAll('[aria-label="聊天模型配置"] .provider-fields input')
+      const fields=document.querySelectorAll('[aria-label="检索模型配置"] .provider-fields input')
       for(const [i,value] of ['http://127.0.0.1:18463','house-fixture'].entries()){
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(fields[i],value)
         fields[i].dispatchEvent(new Event('input',{bubbles:true}))
@@ -161,9 +201,9 @@ export async function themeSmoke(win: BrowserWindow, backend: Backend, folder: s
     }`)
     await pause(150)
     await click('保存配置')
-    if(!await run("document.querySelector('[aria-label=聊天模型配置] .connection-state').textContent.includes('配置已保存')"))throw Error('save')
+    if(!await run("document.querySelector('[aria-label=检索模型配置] .connection-state').textContent.includes('配置已保存')"))throw Error('save')
     await click('测试已保存配置')
-    if(!await run("!!document.querySelector('[aria-label=聊天模型配置] .failed')"))throw Error('missing key feedback')
+    if(!await run("!!document.querySelector('[aria-label=检索模型配置] .failed')"))throw Error('missing key feedback')
     await shot('missing-key')
   }
   // Open actual settings tabs to exercise overflow without mutating the DOM.

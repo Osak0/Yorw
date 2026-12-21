@@ -17,9 +17,10 @@ contextBridge.exposeInMainWorld('yorw', Object.freeze({
   researchMemory:Object.freeze({
     semantic:()=>ipcRenderer.invoke('memory:semantic'),
     saveSemantic:(input:unknown)=>ipcRenderer.invoke('memory:save-semantic',input),
-    view:(key:string)=>ipcRenderer.invoke('memory:view',key),edit:(input:unknown)=>ipcRenderer.invoke('memory:edit',input),preferences:(input:unknown)=>ipcRenderer.invoke('memory:preferences',input),export:(key:string)=>ipcRenderer.invoke('memory:export',key)}),
+    view:(key:string,options?:unknown)=>ipcRenderer.invoke('memory:view',key,options),edit:(input:unknown)=>ipcRenderer.invoke('memory:edit',input),preferences:(input:unknown)=>ipcRenderer.invoke('memory:preferences',input),export:(key:string)=>ipcRenderer.invoke('memory:export',key)}),
   collaboration:Object.freeze({list:(input:unknown)=>ipcRenderer.invoke('collaboration:list',input),get:(id:string)=>ipcRenderer.invoke('collaboration:get',id),preview:(input:unknown)=>ipcRenderer.invoke('collaboration:preview',input),decide:(input:unknown)=>ipcRenderer.invoke('collaboration:decide',input),candidates:(input:unknown)=>ipcRenderer.invoke('collaboration:candidates',input),topics:(id:string)=>ipcRenderer.invoke('collaboration:topics',id)}),
   research:Object.freeze({
+    setMcp:(input:unknown)=>ipcRenderer.invoke('research:set-mcp',input),
     metadataSettings:()=>ipcRenderer.invoke('research:metadata-settings'),
     saveMetadataSettings:(input:unknown)=>ipcRenderer.invoke('research:metadata-save',input),
     webSettings:()=>ipcRenderer.invoke('research:web-settings'),
@@ -27,7 +28,9 @@ contextBridge.exposeInMainWorld('yorw', Object.freeze({
     checkWeb:()=>ipcRenderer.invoke('research:web-check'),
     decideWeb:(input:unknown)=>ipcRenderer.invoke('research:web-decide',input),
     openWeb:(input:unknown)=>ipcRenderer.invoke('research:web-open',input),
-    workspaceMcp:(action:unknown)=>ipcRenderer.invoke('research:workspace-mcp',action),list:()=>ipcRenderer.invoke('research:list'),get:(input:unknown)=>ipcRenderer.invoke('research:get',input),ask:(input:unknown)=>ipcRenderer.invoke('research:ask',input),edit:(input:unknown)=>ipcRenderer.invoke('research:edit',input),remove:(input:unknown)=>ipcRenderer.invoke('research:remove',input),cancel:(id:unknown)=>ipcRenderer.invoke('research:cancel',id),events:(input:unknown)=>ipcRenderer.invoke('research:events',input)}),
+    budget:()=>ipcRenderer.invoke('research:budget'),
+    saveBudget:(input:unknown)=>ipcRenderer.invoke('research:save-budget',input),
+    workspaceMcp:(action:unknown)=>ipcRenderer.invoke('research:workspace-mcp',action),list:()=>ipcRenderer.invoke('research:list'),get:(input:unknown)=>ipcRenderer.invoke('research:get',input),document:(id:unknown)=>ipcRenderer.invoke('research:document',id),saveNote:(id:unknown)=>ipcRenderer.invoke('research:save-note',id),ask:(input:unknown)=>ipcRenderer.invoke('research:ask',input),edit:(input:unknown)=>ipcRenderer.invoke('research:edit',input),remove:(input:unknown)=>ipcRenderer.invoke('research:remove',input),cancel:(id:unknown)=>ipcRenderer.invoke('research:cancel',id),events:(input:unknown)=>ipcRenderer.invoke('research:events',input)}),
   modelProfiles: Object.freeze({list:()=>ipcRenderer.invoke('profiles:list'),save:(input:unknown)=>ipcRenderer.invoke('profiles:save',input),defaults:(input:unknown)=>ipcRenderer.invoke('profiles:defaults',input),remove:(input:unknown)=>ipcRenderer.invoke('profiles:remove',input),test:(input:unknown)=>ipcRenderer.invoke('profiles:test',input),check:(id:unknown)=>ipcRenderer.invoke('profiles:check',id),cancel:(id:unknown)=>ipcRenderer.invoke('profiles:cancel',id)}),
   providers: Object.freeze({ list: () => ipcRenderer.invoke('providers:list'), save: (input: unknown) => ipcRenderer.invoke('providers:save', input), test: (kind: unknown) => ipcRenderer.invoke('providers:test', kind) })
 }))

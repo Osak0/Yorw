@@ -71,7 +71,7 @@ export function WebResearchSettings({active}:{active:boolean}){
  return <section className="provider" aria-label="Exa 联网设置">
   <p>{!saved?'状态未知':saved.enabled?'配置已启用':'配置已关闭'} · {dirty?'有未保存更改':saved?.enabled?'可检测连接':'未连接'}</p>
   <label className="check"><input type="checkbox" aria-label="启用联网"  disabled={!saved||busy} checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>启用联网</label>
-  <p>默认关闭。Garden 每次联网前会显示拟发送的查询词或 URL，由你逐项批准。批准后，Exa 会收到该查询或地址，可能产生费用。</p>
+  <p>默认关闭。开启后，允许的会话可自动向 Exa 发送检索词或网址，可能产生费用。可在会话 MCP 菜单中关闭。</p>
   <label>Exa API Key（可选）<input type="password" autoComplete="off" value={key} disabled={clear||busy||!saved} onChange={e=>setKey(e.target.value)}/></label>
   <p>{saved?.key_error?'密钥读取失败。':saved?.has_key?'已加密保存密钥。':'使用 Exa 的无密钥访问额度。'}</p>
   <label className="check"><input type="checkbox" checked={clear} disabled={busy||!saved} onChange={e=>setClear(e.target.checked)}/>清除已保存密钥</label>
@@ -90,7 +90,7 @@ export function ResearchWebPanel({task,onDecision}:{task:ResearchTask;onDecision
  const metadata=sources.filter(s=>s.kind==='metadata')
  const failures=new Set((task.tool_calls??[])
   .filter(call=>call.name==='web_search'||call.name==='web_fetch'||call.name==='lookup_doi'||call.name==='search_papers')
-  .map(call=>call.summary?.code).filter((code):code is string=>typeof code==='string'))
+  .map(call=>call.summary?.code).filter((code):code is string=>typeof code==='string'&&code!=='WEB_IDENTIFY_ATTACHMENT_FIRST'))
  async function decide(id:string,approved:boolean){
   if(busy)return
   setBusy(id)
@@ -126,7 +126,8 @@ export function ResearchWebPanel({task,onDecision}:{task:ResearchTask;onDecision
    {sources.map(item=><div className="research-web-item" key={item.citation}>
     <button data-citation={item.citation} onClick={()=>void open(item.citation)}>[{item.citation}] {item.title||'标题未知'}</button>
     {item.kind==='metadata'&&<p><strong>Crossref · 仅书目元数据，非原文证据</strong><br/>
-      {item.authors?.join('、')||'作者未知'}{item.authors_truncated?' 等':''} · {item.year??'年份未知'} · {item.venue||'出版物未知'} · {item.work_type||'类型未知'}<br/>DOI {item.doi}</p>}
+      {item.authors?.join('、')||'作者未知'}{item.authors_truncated?' 等':''} · {item.year??'年份未知'} · {item.venue||'出版物未知'} · {item.work_type||'类型未知'}<br/>DOI {item.doi}<br/>
+      Crossref 登记引用数 {item.citation_count?.toLocaleString()??'未知'}</p>}
     <p>{item.domain} · {new Date(item.accessed_at).toLocaleString()}</p>
    </div>)}
   </details>}

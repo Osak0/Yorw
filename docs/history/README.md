@@ -1,6 +1,8 @@
 # 开发历史索引
 
-[v1.0.0 分阶段开发记录](v1.0.0.md) · [7E 书目与工具对照](7e-metadata.md) · [7F 界面对照、工具清单与回归结果](7f/README.md)
+[v1.0.0 计划归档](PLAN_v1_0_0.md) · [v1.0.0 分阶段开发记录](v1.0.0.md) · [7L 后配色、选文与技能](post-7l/README.md) · [7E 书目与工具对照](7e-metadata.md) · [7F 界面对照、工具清单与回归结果](7f/README.md)
+
+[v1.0.0 阶段八验收与发布准备](v1.0.0-release-preparation.md) · [阶段八前的专项复验命令](reproduction.md) · [v0.4.0 参赛与从零复现快照](competition-reproduction.md)
 
 现役状态见 [PLAN](../../PLAN.md)，完整 v0.3.0 范围见[归档总计划](PLAN_v0_3_0.md)。历史文件保留发生时的状态，不作为现役待办或本轮验证结论。 [v0.4.0 发布准备与修复状态快照](v0.4.0-status-snapshot.md)保留原 PLAN 的验证记录与发布清单。
 

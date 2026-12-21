@@ -53,12 +53,28 @@ TOOL_DEFINITIONS=[
      {'type':'object','properties':{'proposal_id':ID_SCHEMA},'required':[],'additionalProperties':False},'proposal_status'),
 ]
 
+ATTACHMENT_TOOLS = {
+    name: (description, schema, kind)
+    for name, description, schema, kind in TOOL_DEFINITIONS if name in ('read_document', 'read_local')
+}
+ATTACHMENT_TOOLS['read_local'] = (
+    'Read a handle issued in this task to obtain [S] evidence.', *ATTACHMENT_TOOLS['read_local'][1:])
+ATTACHMENT_TOOLS['list_selected_documents'] = (
+    'List only the documents available for this turn. Names are not evidence.',
+    {'type':'object','properties':{},'additionalProperties':False},'documents')
+DOCUMENT_TOOLS = {**ATTACHMENT_TOOLS, **{
+    name:(description,schema,kind) for name,description,schema,kind in TOOL_DEFINITIONS if name=='search_local'
+}}
+
 
 class ResearchTools:
     def __init__(self,library,scope,*,session_id=None,task_id=None,selected=()):
         self.library, self.scope = library, scope
         self.session_id, self.task_id = session_id, task_id
         self.selected = tuple(selected)
+        self.document_id = scope.get('document_id') if scope['mode']=='document' else None
+        if self.document_id and self.selected:
+            self.selected = tuple(dict.fromkeys((self.document_id, *self.selected)))
         self.issued, self.sources = {}, []
         self.initial = self.snapshot()
         self.retrieval_check = self.check
@@ -70,7 +86,8 @@ class ResearchTools:
 
     def _registry(self):
         registry=ToolRegistry()
-        for name,description,parameters,result_kind in TOOL_DEFINITIONS:
+        definitions = ((name,*spec) for name,spec in DOCUMENT_TOOLS.items()) if self.document_id else TOOL_DEFINITIONS
+        for name,description,parameters,result_kind in definitions:
             registry.register(ToolSpec(name,description,parameters,result_kind,
                 validate=lambda value,n=name:self._validate(n,value),
                 execute=lambda value,n=name:self._execute(n,value)))
@@ -90,6 +107,13 @@ class ResearchTools:
 
     def _snapshot(self):
         from .notebooks import visible_topics,selected_topics,notebook_heads
+        if self.document_id and not self.selected:
+            docs=self.rows('SELECT id,title,original_name,extraction_version,version,parse_version FROM documents '
+                           'WHERE id=? AND deleted_at IS NULL',(self.document_id,))
+            if not docs:
+                raise ProbeError('OUT_OF_SCOPE')
+            notes=self.rows('SELECT id,document_id,version FROM notes WHERE document_id=? ORDER BY id',(self.document_id,))
+            return {'documents':docs,'topics':[],'notes':notes,'notebooks':[]}
         if self.selected:
             allowed = None
             if self.scope['mode']=='topic':
@@ -200,7 +224,7 @@ class ResearchTools:
                 fail('page_size', f'integer 1-{MAX_PAGE_SIZE}')
         if not isinstance(value, dict):
             fail('arguments', 'a JSON object')
-        if name in ('inspect_scope','inspect_workspace'):
+        if name in ('inspect_scope','inspect_workspace','list_selected_documents'):
             if value: fail('arguments', 'no arguments')
         elif name == 'search_local':
             if set(value) != {'query'}: fail('arguments', 'only query')
@@ -266,6 +290,8 @@ class ResearchTools:
         # Proposal status is session state, not a material snapshot: adoption may
         # legitimately change the scope after this task started.
         if name!='inspect_proposals':self.check()
+        if name=='list_selected_documents':
+            return {'items':self.initial['documents']}
         if name=='inspect_workspace':return self.catalog.outline()
         if name=='browse_garden':return self.catalog.garden(**value)
         if name=='browse_library':            return self.catalog.browse(value.get('folder_id'),value.get('page',1),value.get('page_size',PAGE_SIZE),value.get('recursive',False))
@@ -307,7 +333,7 @@ class ResearchTools:
             existing=next((s for s in self.sources if s['kind']==source['kind'] and s['object_id']==source['object_id'] and s['start']==start),None)
             if existing:return existing
             source['citation']=f'S{len(self.sources)+1}'
-            if len(self.sources)>=24:raise ProbeError('TOOL_LIMIT_EXCEEDED')
+            if len(self.sources)>=96:raise ProbeError('TOOL_LIMIT_EXCEEDED')
             self.sources.append(source)
             return source
         query=value['query'].strip()
@@ -356,6 +382,21 @@ class ResearchTools:
             current=self.resolve(source['kind'],source['object_id'])
             return current['version']==source['version'] and digest(current['text'][source['start']:source['start']+1800])==source['hash']
         except (ProbeError,KeyError):return False
+
+    def history_materials_allowed(self, request):
+        if self.document_id:
+            if (request.get('scope',{}).get('document_id') != self.document_id
+                    or request.get('document_context') != self.initial['documents'][0]['extraction_version']):
+                return False
+            if not request.get('selected_documents'):
+                return True
+            if not self.selected:
+                return False
+        if not self.selected:
+            return True
+        snapshots = request.get('selected_documents') or []
+        documents = {item['id']:item for item in self.initial['documents']}
+        return bool(snapshots) and all(documents.get(item['id']) == item for item in snapshots)
 
     def validate(self,name,value):
         return self.registry.validate(name,value)

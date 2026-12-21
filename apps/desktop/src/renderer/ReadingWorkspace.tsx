@@ -62,7 +62,7 @@ export function ReadingWorkspace({ document, onClose, onExpand, onResource, jump
     </div>
     {mode === 'notes' && <div className="workspace-panel-body notes-body"><NotesPanel documentId={document.id} /></div>}
     {mode === 'search' && <div className="workspace-panel-body search-body"><SearchPanel documentId={document.id} onNavigate={target => { setLocalJump({ ...target, sequence: Date.now() }); if (overlay) closeNotes() }} /></div>}
-    {mode === 'chat' && <div className="workspace-panel-body chat-body"><ChatPanel documentId={document.id} onNavigate={target => { setLocalJump({ ...target, sequence: Date.now() }); if (overlay) closeNotes() }} onNote={id => { void notebookFor(document.id).importSaved(id).then(() => setMode('notes')).catch(() => window.alert('笔记已保存，加载失败；请重新打开文献。')) }} /></div>}
+    {mode === 'chat' && <div className="workspace-panel-body chat-body"><ChatPanel documentId={document.id} title={document.title||document.original_name} onNavigate={target => { setLocalJump({ ...target, sequence: Date.now() }); if (overlay) closeNotes() }} onNote={id => { void notebookFor(document.id).importSaved(id).then(() => setMode('notes')).catch(() => window.alert('笔记已保存，加载失败；请重新打开文献。')) }} /></div>}
   </>
   const pdf = (document.format ?? 'pdf') === 'pdf'
   return <div className="reading-workspace" ref={pane.containerRef}><div className="reading-primary">{pdf

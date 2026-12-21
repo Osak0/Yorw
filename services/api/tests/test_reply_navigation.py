@@ -3,6 +3,7 @@ import json
 from threading import Event
 from uuid import uuid4
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 
 from test_library import library
@@ -107,7 +108,7 @@ def test_long_directory_task_compacts_old_tool_output_but_keeps_valid_json(libra
         task = finish(service, start['session_id'])['items'][-1]
         assert task['status'] == 'completed'
         assert task['usage']['tool_calls'] == 5
-        later = [json.loads(message['content']) for message in seen[-1] if message.get('role') == 'tool']
+        later = [decode_tool_result(message['content']) for message in seen[-1] if message.get('role') == 'tool']
         assert any(item.get('compacted') and item.get('result_type') == 'library' for item in later)
         assert not later[-1].get('compacted')
         assert all(item.get('kind') == 'library' for item in later)
@@ -204,7 +205,7 @@ def test_repeated_tool_call_replays_the_previous_result_instead_of_stopping(libr
         if len(results) == 1:
             return step([('again', 'search_library', {'query': '新生杯', 'kind': 'folder'})], validators)
         if len(results) == 2:
-            replay = json.loads(results[-1]['content'])
+            replay = decode_tool_result(results[-1]['content'])
             assert replay['repeat'] is True and replay['summary']['total'] == 1
             return step([('other', 'search_library', {'query': '新生', 'kind': 'folder'})], validators)
         return {'role': 'assistant', 'content': '已换一种方式核对。'}, [], None
@@ -262,7 +263,7 @@ def test_four_document_note_preview_completes_within_the_task_limits(library):
     pid = profile(library)
 
     def turn(config, key, messages, schemas, validators, stop, deadline, max_tokens, **kwargs):
-        results = [json.loads(message['content']) for message in messages if message.get('role') == 'tool']
+        results = [decode_tool_result(message['content']) for message in messages if message.get('role') == 'tool']
         browsed = [item for item in results if item.get('kind') == 'document_text']
         if len(browsed) < 4:
             return step([('browse' + str(len(browsed)), 'read_document', {'id': documents[len(browsed)]})], validators)
@@ -302,7 +303,7 @@ def test_broken_json_arguments_are_corrected_in_the_same_task(library):
             message, calls = partial.finish('tool_calls', validators)
             return message, calls, None
         if len(results) == 1:
-            error = json.loads(results[-1]['content'])['error']
+            error = decode_tool_result(results[-1]['content'])['error']
             assert error['code'] == 'INVALID_TOOL_ARGUMENTS'
             return step([('fixed', 'read_document', {'id': document})], validators)
         return {'role': 'assistant', 'content': '已读取正文。'}, [], None
@@ -335,7 +336,7 @@ def test_repeated_broken_json_is_retried_before_the_task_can_finish(library):
             message, calls = broken(validators)
             return message, calls, None
         if len(results) == 2:
-            assert json.loads(results[-1]['content'])['error']['code'] == 'INVALID_TOOL_ARGUMENTS'
+            assert decode_tool_result(results[-1]['content'])['error']['code'] == 'INVALID_TOOL_ARGUMENTS'
             return step([('fixed', 'read_document', {'id': document})], validators)
         return {'role': 'assistant', 'content': '已读取正文。'}, [], None
 
@@ -350,6 +351,8 @@ def test_repeated_broken_json_is_retried_before_the_task_can_finish(library):
 
 
 def test_long_discovery_reserves_proposal_and_final_reply(library):
+    from yorw_api.agent.budget_settings import BudgetEdit, save
+
     pid = profile(library)
     rounds = []
     def turn(config, key, messages, schemas, validators, stop, deadline, *args, **kwargs):
@@ -367,6 +370,7 @@ def test_long_discovery_reserves_proposal_and_final_reply(library):
         return {'role': 'assistant', 'content': '方案已生成，等待用户采纳。'}, [], None
     service = Research(library, turn)
     try:
+        save(service,BudgetEdit(version=1,overrides={'model_calls':10}))
         start = service.start(ask(pid, '创建研究专题'), 'fixture')
         task = finish(service, start['session_id'])['items'][-1]
         assert task['status'] == 'completed'

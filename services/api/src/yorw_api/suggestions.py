@@ -9,6 +9,7 @@ from uuid import UUID,uuid4
 from fastapi import APIRouter,Header,HTTPException
 from pydantic import BaseModel,ConfigDict,Field
 from .chat import stream, StreamState, DRAFT_OUTPUT_TOKENS
+from .agent.task_service import TaskKind
 from .garden import Garden
 from .library import now
 from .notes import Notes
@@ -202,7 +203,7 @@ class Suggestions:
                 items.append(item)
             return {'items':items}
 
-    def generate(self,topic_id,value,key):
+    def generate(self,topic_id,value,key,profile_id=None):
         payload=value.model_dump(mode='json')
         with self.db.write() as conn:
             existing=self.library.rows('SELECT id,topic_id,request_json FROM suggestions WHERE request_id=?',(str(value.request_id),))
@@ -211,7 +212,7 @@ class Suggestions:
                 return self.get(existing[0]['id'])
             assert_idle(conn)
             if not key:raise HTTPException(409,detail='KEY_MISSING')
-            config=self.chat.config()
+            config=self.chat.config(profile_id)
             if not config:raise HTTPException(409,detail='CONFIG_MISSING')
             if config['version']!=value.config_version:raise HTTPException(409,detail='CONFIG_CHANGED')
             if self.library.rows("SELECT id FROM suggestions WHERE topic_id=? AND status='running'",(topic_id,)):raise HTTPException(409,detail='SUGGESTION_RUNNING')
@@ -239,7 +240,7 @@ class Suggestions:
             current = self.garden.get(topic_id)
             if current['revision']['id'] != base_revision_id:
                 raise HTTPException(409, detail='REVISION_CONFLICT')
-            if not key or self.chat.config() != config:
+            if not key or self.chat.config(config.get('profile_id')) != config:
                 raise HTTPException(409, detail='CONFIG_CHANGED')
             if self.library.rows("SELECT id FROM suggestions WHERE topic_id=? AND status='running'", (topic_id,)):
                 raise HTTPException(409, detail='SUGGESTION_RUNNING')
@@ -260,7 +261,7 @@ class Suggestions:
         if item['status']!='running':raise ProbeError('CANCELLED')
         if item.get('scope_changed'):raise ProbeError('SCOPE_CHANGED')
         if item.get('stale'):raise ProbeError('REVISION_CONFLICT')
-        if self.chat.config()!=config:raise ProbeError('CONFIG_CHANGED')
+        if self.chat.config(config.get('profile_id'))!=config:raise ProbeError('CONFIG_CHANGED')
         if not all(s['available'] for s in item['sources']):raise ProbeError('MATERIAL_CHANGED')
         return item
 
@@ -284,7 +285,7 @@ class Suggestions:
                 before_attempt = len(body)
                 try:
                     for delta in stream(config,key,question,sources,system=SYSTEM,
-                                        max_tokens=DRAFT_OUTPUT_TOKENS,
+                                        max_tokens=DRAFT_OUTPUT_TOKENS, kind=TaskKind.TOPIC_DRAFT,
                                         continuation=body if attempt else None, state=state):
                         if len(body) + len(delta) > MAX_DRAFT_CHARACTERS:
                             raise ProbeError('RESPONSE_TOO_LARGE')
@@ -347,7 +348,9 @@ def router(service):
     @routes.get('/v1/topics/{identity}/suggestions')
     def list_suggestions(identity:UUID):return service.list(str(identity))
     @routes.post('/v1/topics/{identity}/suggestions')
-    def generate(identity:UUID,value:Generate,x_provider_key:str=Header(default='')):return service.generate(str(identity),value,x_provider_key)
+    def generate(identity:UUID,value:Generate,x_provider_key:str=Header(default=''),
+                 x_chat_profile:UUID|None=Header(default=None),x_chat_key:str=Header(default='')):
+        return service.generate(str(identity),value,x_chat_key if x_chat_profile else x_provider_key,x_chat_profile)
     @routes.post('/v1/suggestions/{identity}/cancel')
     def cancel(identity:UUID):return service.cancel(str(identity))
     return routes

@@ -4,6 +4,7 @@ from pathlib import Path
 import runpy
 from time import monotonic,sleep
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 
 from test_library import library
@@ -45,7 +46,7 @@ class Script:
 
     def model(self,config,key,messages,schemas,validators,stop,deadline,max_tokens,**kw):
         mode=self.case['mode']
-        results={m['tool_call_id']:json.loads(m['content']) for m in messages if m['role']=='tool'}
+        results={m['tool_call_id']:decode_tool_result(m['content']) for m in messages if m['role']=='tool'}
         self.observed.append(len(json.dumps({'schemas':schemas,'messages':messages},ensure_ascii=False).encode()))
         self.phase+=1
         phase=self.phase

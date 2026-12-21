@@ -9,6 +9,7 @@ from threading import Thread
 from urllib.error import HTTPError
 from uuid import uuid4
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 
 from test_library import pdf_bytes
@@ -55,7 +56,7 @@ def test_cross_topic_correction_restart_adoption_and_conflict(frozen, tmp_path):
             if not results:
                 name, args = 'search_local', {'query': 'fixture'}
             elif len(results) == 1:
-                items = json.loads(results[0]['content'])['items']
+                items = decode_tool_result(results[0]['content'])['items']
                 if actual:
                     item = next(i for i in items if i['kind'] == 'document')
                     args = {'handle': item['handle']}

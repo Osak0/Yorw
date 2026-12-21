@@ -2,6 +2,7 @@ import json
 import time
 from threading import Event
 from uuid import uuid4
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 from fastapi import HTTPException
 from test_library import library,pdf_bytes,wait
@@ -46,11 +47,11 @@ class Model:
         if not tools:
             name,args='search_local',{'query':'fixture'}
         elif len(tools)==1:
-            found=json.loads(tools[-1]['content'])['items']
+            found=decode_tool_result(tools[-1]['content'])['items']
             assert found
             name,args='read_local',{'handle':found[0]['handle']}
         else:
-            source=json.loads(tools[-1]['content'])
+            source=decode_tool_result(tools[-1]['content'])
             return {'role':'assistant','content':'The evidence is in the material ['+source['citation']+'].'},[],None
         value=validators[name](args)
         identity='call-'+str(len(tools))
@@ -85,7 +86,7 @@ def test_session_idempotence_history_events_and_read_only(library):
         assert service.start(value,'fixture')==started and len(model.requests)==3
         events=service.events(started['session_id'],0)['items']
         assert [e['kind'] for e in events]==['started','tool','agent_progress','tool','agent_progress','completed']
-        assert events[-2]['data']['remaining_calls']==22
+        assert events[-2]['data']['remaining_calls']==94
         assert service.events(started['session_id'],events[-1]['sequence'])['items']==[]
         next_=ask(pid,'Continue',session_id=started['session_id'])
         service.start(next_,'fixture');view=finish(service,started['session_id'])
@@ -161,7 +162,7 @@ def test_schema25_upgrade_recovers_running_research_without_model_call(tmp_path)
     workspace=Workspace(tmp_path/'old');old=Database(workspace,migrations);old.close()
     db=Database(workspace);lib=Library(db)
     try:
-        assert db.version==36
+        assert db.version==40
         assert list((workspace.root/'backups').glob('*.sqlite3'))
         service=Research(lib,lambda *a,**k:pytest.fail('migration must not call model'))
         assert service.listing()['items']==[]

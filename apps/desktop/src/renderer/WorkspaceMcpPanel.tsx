@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import type {WorkspaceAction,WorkspaceService,WebSettings,MetadataSettings} from '../shared/status'
+import {ResearchBudgetPanel} from './ResearchBudgetPanel'
 import './workspace-mcp.css'
 
 const labels:Record<string,string>={
@@ -55,6 +56,7 @@ export function WorkspaceMcpPanel({active,onManageWeb}:{active:boolean;onManageW
     return
    }
    setService(result.value)
+   if(action==='enable'||action==='disable'||action==='revoke')window.dispatchEvent(new Event('web-settings-updated'))
    if(action==='check')setNotice(result.value.verified?'连接正常，已核对工具清单。':'未能验证工具清单。')
    if(action==='revoke')setNotice('已撤销当前授权。下次选文将使用新凭据。')
    if(action==='disable'||action==='enable')setNotice(result.value.enabled?'已启用文献读取。':'已关闭文献读取。')
@@ -73,7 +75,7 @@ export function WorkspaceMcpPanel({active,onManageWeb}:{active:boolean;onManageW
   return ()=>clearInterval(timer)
  },[active])
 
- return <><h2>MCP 服务</h2><section className="workspace-mcp" aria-label="本机文献服务">
+ return <><ResearchBudgetPanel/><h2>MCP 服务</h2><section className="workspace-mcp" aria-label="本机文献服务">
   <header><h2>Workspace MCP</h2>
    <span>{!service?'状态未知':!service.enabled?'已关闭':service.active?'正在读取':'已启用'}</span>
    <button disabled={busy||!service} onClick={()=>void update(service?.enabled?'disable':'enable')}>{service?.enabled?'关闭服务':'启用服务'}</button>
@@ -92,7 +94,7 @@ export function WorkspaceMcpPanel({active,onManageWeb}:{active:boolean;onManageW
  <section className="workspace-mcp" aria-label="Exa 服务">
   <header><h2>Exa 联网搜索</h2><span>{!web?'状态未知':web.enabled?'已启用':'已关闭'}</span>
   <button onClick={onManageWeb}>管理联网设置</button></header>
-  <p>搜索网页及获取公开网页正文。研究助理发出查询前需要逐项确认。</p>
+  <p>搜索网页及获取公开网页正文。开启后研究助理可自动向 Exa 发送检索词及网址，可能产生费用。</p>
   <footer><button disabled={!web?.enabled||checking} onClick={()=>void checkWeb()}>检查 Exa 连接</button>
   <span role="status">{checking?'正在检测…':check}</span></footer>
  </section><MetadataPanel active={active}/></>
@@ -126,7 +128,7 @@ function MetadataPanel({active}:{active:boolean}){
  return <section className="workspace-mcp" aria-label="Crossref 学术检索">
   <header><h2>Crossref 学术检索</h2><span>{!settings?'状态未知':settings.enabled?'已启用':'已关闭'}</span>
    <button disabled={!settings||busy} onClick={toggle}>{settings?.enabled?'关闭学术检索':'启用学术检索'}</button></header>
-  <p>检索论文、核验 DOI，无需密钥。每次向 Crossref 发送查询或 DOI 前都会请你确认。仅返回书目元数据，不读取全文或修改文献资料。</p>
+  <p>检索论文、核验 DOI，无需密钥。开启后可自动向 Crossref 发送查询或 DOI。仅返回书目元数据，不读取全文或修改文献资料。</p>
   {message&&<p role="alert">{message}</p>}
  </section>
 }

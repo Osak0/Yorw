@@ -7,6 +7,8 @@ import {readResearchDraft,runResearchSmoke} from './research-smoke'
 import {Research,ResearchMemory} from './research'
 import {runAgentBenchmark} from './agent-benchmark'
 import {runModelProfilesSmoke} from './model-profiles-smoke'
+import {mcpPreferencesResume} from './mcp-composer-smoke'
+import {resumeDocumentResearch} from './document-research-smoke'
 import {runReaderNavigationSmoke} from './reader-navigation-smoke'
 import {runChatMemorySmoke} from './chat-memory-smoke'
 import {runContinuousReadingSmoke} from './continuous-reading-smoke'
@@ -68,10 +70,10 @@ else app.whenReady().then(async () => {
     return backend.status
   })
   const providers = new Providers(backend, join(readerSmoke ? smokeReport! : app.getPath('userData'), 'secrets'))
-  const providerAction = (action: (input: any) => Promise<unknown>) => async (event: Electron.IpcMainInvokeEvent, input: unknown) => {
+  const providerAction = (action: (...inputs: any[]) => Promise<unknown>) => async (event: Electron.IpcMainInvokeEvent, ...inputs: unknown[]) => {
     if (window.isDestroyed()) throw new Error('WINDOW_CLOSED')
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !allowed(event.senderFrame.url)) throw new Error('IPC_DENIED')
-    try { return { ok: true, value: await action(input) } }
+    try { return { ok: true, value: await action(...inputs) } }
     catch (error) {
       const code = operationError(error)
       return { ok: false, code }
@@ -175,7 +177,7 @@ else app.whenReady().then(async () => {
   const memory=new ResearchMemory(backend,providers)
   ipcMain.handle('memory:semantic',providerAction(()=>memory.semantic()))
   ipcMain.handle('memory:save-semantic',providerAction(input=>memory.saveSemantic(input)))
-  ipcMain.handle('memory:view',providerAction(key=>memory.view(key)))
+  ipcMain.handle('memory:view',providerAction((key,options)=>memory.view(key,options)))
   ipcMain.handle('memory:edit',providerAction(input=>memory.edit(input)))
   ipcMain.handle('memory:preferences',providerAction(input=>memory.preferences(input)))
   ipcMain.handle('memory:export',providerAction(key=>memory.export(key)))
@@ -184,7 +186,9 @@ else app.whenReady().then(async () => {
   app.once('will-quit',()=>clearInterval(memoryTimer))
   const collaboration=new Collaboration(backend)
   for(const method of ['list','get','preview','decide','candidates','topics'] as const)ipcMain.handle(`collaboration:${method}`,providerAction(input=>collaboration[method](input)))
-  const research=new Research(backend,providers)
+  // The offline rejection fixture has no external transport permission.
+  const manualFixture=readerSmoke&&process.argv.includes('--research-smoke')
+  const research=new Research(backend,providers,manualFixture?undefined:()=>providers.researchWebAccess())
   ipcMain.handle('research:metadata-settings',providerAction(()=>backend.request('/v1/research/metadata/settings')))
   ipcMain.handle('research:metadata-save',providerAction(input=>{
     if(typeof input?.enabled!=='boolean'||!Number.isSafeInteger(input.version)||input.version<1)throw Error('INVALID_INPUT')
@@ -196,8 +200,13 @@ else app.whenReady().then(async () => {
   ipcMain.handle('research:web-decide',providerAction(input=>research.decideWeb(input)))
   ipcMain.handle('research:web-open',providerAction(async input=>{await shell.openExternal(await research.webSource(input));return {opened:true}}))
   ipcMain.handle('research:workspace-mcp',providerAction(action=>research.workspaceMcp(action)))
+  ipcMain.handle('research:budget',providerAction(()=>research.budget()))
+  ipcMain.handle('research:save-budget',providerAction(input=>research.saveBudget(input)))
   ipcMain.handle('research:list',providerAction(()=>research.list()))
   ipcMain.handle('research:get',providerAction(input=>research.get(input)))
+  ipcMain.handle('research:set-mcp',providerAction(input=>research.setMcp(input)))
+  ipcMain.handle('research:document',providerAction(input=>research.document(input)))
+  ipcMain.handle('research:save-note',providerAction(input=>research.saveNote(input)))
   ipcMain.handle('research:ask',providerAction(input=>research.ask(input)))
   ipcMain.handle('research:edit',providerAction(input=>research.edit(input)))
   ipcMain.handle('research:remove',providerAction(input=>research.remove(input)))
@@ -257,6 +266,16 @@ else app.whenReady().then(async () => {
   if(readerSmoke && process.argv.includes('--notebooks-smoke')){
     try{await runNotebooksSmoke(window,backend,providers,smokeReport!);await backend.stop();app.exit(0)}
     catch(error){await writeFile(join(smokeReport!,'notebooks-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));if(!window.isDestroyed())await writeFile(join(smokeReport!,'notebooks-error.png'),(await window.webContents.capturePage()).toPNG());await backend.stop();app.exit(1)}
+    return
+  }
+  if(readerSmoke && process.argv.includes('--document-research-resume-smoke')){
+    try{await resumeDocumentResearch(window,backend,smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){await writeFile(join(smokeReport!,'document-research-resume-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
+    return
+  }
+  if(readerSmoke && process.argv.includes('--mcp-preferences-resume-smoke')){
+    try{await mcpPreferencesResume(window,backend,smokeReport!);await backend.stop();app.exit(0)}
+    catch(error){await writeFile(join(smokeReport!,'mcp-composer-resume-error.json'),JSON.stringify({code:error instanceof Error?error.message:'FAILED'}));await backend.stop();app.exit(1)}
     return
   }
   if(readerSmoke && process.argv.includes('--research-draft-resume-smoke')){

@@ -30,7 +30,7 @@ function validate(value: unknown): WorkspaceLayout | null {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null
     const tab = item as Record<string, unknown>
     if (typeof tab.kind !== 'string' || !TAB_KINDS.has(tab.kind)) return null
-    if (typeof tab.id !== 'string' || (tab.kind === 'settings' ? !Object.hasOwn(houseTitles,tab.id) : tab.kind === 'topic-create' ? tab.id !== 'new' : !UUID.test(tab.id))) return null
+    if (typeof tab.id !== 'string' || (tab.kind === 'settings' ? tab.id !== 'chat' && !Object.hasOwn(houseTitles,tab.id) : tab.kind === 'topic-create' ? tab.id !== 'new' : !UUID.test(tab.id))) return null
     if (tab.title !== undefined && (typeof tab.title !== 'string' || tab.title.length > MAX_TITLE)) return null
     const kind = tab.kind as WorkspaceLayoutTab['kind']
     const key = tabKey({ kind, id: tab.id })
@@ -93,11 +93,15 @@ function validate(value: unknown): WorkspaceLayout | null {
     gardenExpanded = [...new Set(input.gardenExpanded)] as string[]
     if (gardenExpanded.length !== input.gardenExpanded.length) return null
   }
+  const migratedTabs = tabs.flatMap(tab => {
+    if (tab.kind !== 'settings' || tab.id !== 'chat') return [tab]
+    return keys.has('settings:models') ? [] : [{ ...tab, id: 'models', title: houseTitles.models }]
+  })
   return {
     version: 1,
     module: input.module as WorkspaceLayoutModule,
-    tabs,
-    activeKey,
+    tabs: migratedTabs,
+    activeKey: activeKey === 'settings:chat' ? 'settings:models' : activeKey,
     storageKey,
     gardenKey,
     ...(sidebar ? { sidebar } : {}),

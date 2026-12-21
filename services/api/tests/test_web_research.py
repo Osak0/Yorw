@@ -5,6 +5,7 @@ from threading import Event
 from uuid import uuid4
 
 from fastapi import HTTPException
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 
 from test_library import library
@@ -48,7 +49,7 @@ def test_mixed_sources_with_individual_grants_and_exact_resend(library):
     doc = make_document(library,'fixture.txt')
     add_block(library,doc,'fixture local evidence')
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
-        results=[json.loads(m['content']) for m in messages if m['role']=='tool']
+        results=[decode_tool_result(m['content']) for m in messages if m['role']=='tool']
         n=len(results)
         if n==0:
             assert {'web_search','web_fetch'}<={s['function']['name'] for s in schemas}
@@ -110,7 +111,7 @@ def test_unsent_on_expiry_cancel_disable_or_restart(library,monkeypatch,action):
     if action=='expire':
         monkeypatch.setattr(web_research,'APPROVAL_SECONDS',.8)
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
-        tools=[json.loads(m['content']) for m in messages if m['role']=='tool']
+        tools=[decode_tool_result(m['content']) for m in messages if m['role']=='tool']
         if not tools:
             return step([('fetch','web_fetch',{'url':URL})],validators)
         assert tools[-1]['code'] in ('WEB_APPROVAL_EXPIRED','WEB_RATE_LIMIT','WEB_DISABLED')
@@ -161,8 +162,10 @@ def test_disabled_tools_and_ungrounded_web_citation(library):
 
 
 def test_wait_pauses_budget(library,monkeypatch):
-    from yorw_api.agent import runtime
-    monkeypatch.setattr(runtime,'TASK_SECONDS',.6)
+    from dataclasses import replace
+    from yorw_api.agent.task_service import POLICIES, TaskKind
+    kind=TaskKind.RESEARCH_CHAT
+    monkeypatch.setitem(POLICIES,kind,replace(POLICIES[kind],seconds=.6))
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
         if not any(m['role']=='tool' for m in messages):
             return step([('one','web_fetch',{'url':URL})],validators)

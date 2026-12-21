@@ -11,7 +11,7 @@ const id='12345678-1234-4234-8234-123456789abc'
 const doc={id,original_name:'Memory.txt'}
 
 test('validate selection before loading credentials and forward only IDs',async()=>{
- const request=vi.fn()
+ const request=vi.fn().mockResolvedValue({semantic_decided:true,semantic_enabled:false})
  const researchCredentials=vi.fn().mockResolvedValue({profile_id:id,config_version:1,key:'fixture'})
  const research=new Research({request} as unknown as Backend,{researchCredentials} as unknown as Providers)
  const input:ResearchAsk={question:'Create topics',request_id:id,scope:{mode:'workspace'}}
@@ -22,6 +22,10 @@ test('validate selection before loading credentials and forward only IDs',async(
  await research.ask({...input,selected_document_ids:[id]})
  expect(request).toHaveBeenCalledWith('/v1/research/ask','POST',
   {...input,profile_id:id,config_version:1,session_id:null,selected_document_ids:[id]},'fixture')
+ await research.ask({...input,scope:{mode:'document',document_id:id}})
+ expect(researchCredentials.mock.calls).toEqual([[undefined],[undefined]])
+ expect(request).toHaveBeenLastCalledWith('/v1/research/ask','POST',
+  {...input,scope:{mode:'document',document_id:id},profile_id:id,config_version:1,session_id:null},'fixture')
 })
 
 test('attachments are removable and unread evidence is explicit on the group summary',()=>{

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from threading import Barrier
 import time
 
+from yorw_api.agent.tool_result import decode as decode_tool_result
 import pytest
 from test_library import library
 
@@ -121,7 +122,7 @@ def test_exact_unbracketed_source_is_saved_as_clickable_citation(library):
     add_block(library,document,text)
 
     def model(config,key,messages,schemas,validators,stop,deadline,max_tokens,**kwargs):
-        received=[json.loads(m['content']) for m in messages if m['role']=='tool']
+        received=[decode_tool_result(m['content']) for m in messages if m['role']=='tool']
         if not received:
             return step([('browse','read_document',{'id':document})],validators)
         if len(received)==1:

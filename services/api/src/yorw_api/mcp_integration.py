@@ -13,21 +13,9 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from starlette.responses import Response
 
 from .providers import ProbeError
-from .research_tools import TOOL_DEFINITIONS
+from .research_tools import ATTACHMENT_TOOLS, DOCUMENT_TOOLS, TOOL_DEFINITIONS
 from .tool_errors import ToolFault
 from .tool_registry import ToolRegistry, ToolSpec
-
-ATTACHMENT_TOOLS = {
-    name: (description, schema, kind)
-    for name, description, schema, kind in TOOL_DEFINITIONS
-    if name in ('read_document', 'read_local')
-}
-ATTACHMENT_TOOLS['read_local'] = (
-    'Read a handle issued by read_document in this task to obtain [S] evidence.',
-    *ATTACHMENT_TOOLS['read_local'][1:])
-ATTACHMENT_TOOLS['list_selected_documents'] = (
-    'List only the documents attached to this request. Names are not evidence.',
-    {'type': 'object', 'properties': {}, 'additionalProperties': False}, 'documents')
 
 WORKSPACE_TOOLS = {
     name: (description, schema, kind)
@@ -128,6 +116,8 @@ class WorkspaceMCP:
 
     def bind(self, tools, stop, deadline, *, compact=False):
         definitions = ATTACHMENT_TOOLS if tools.selected else COMPACT_TOOLS if compact else WORKSPACE_TOOLS
+        if tools.document_id and not tools.selected:
+            definitions = DOCUMENT_TOOLS
         return Binding(self, tools, stop, deadline, definitions)
 
 
@@ -212,10 +202,6 @@ class Binding:
                 future.cancel()
 
     def validate(self, name, args):
-        if name == 'list_selected_documents':
-            if args != {}:
-                raise ToolFault('INVALID_ARGUMENT', field='arguments', expected='{}')
-            return {}
         return self.tools._validate(name, args)
 
     def current(self):
@@ -238,8 +224,6 @@ class Binding:
         with self.tools.library.db.lock:
             self.current()
             args = self.validate(name, args)
-            if name == 'list_selected_documents':
-                return {'items': self.tools.initial['documents']}
             return self.tools._execute(name, args)
 
     def call(self, name, args):

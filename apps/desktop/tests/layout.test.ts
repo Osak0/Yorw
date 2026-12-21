@@ -117,6 +117,20 @@ test('corrupt or structurally invalid layouts report invalid instead of loading'
   })
 })
 
+test('upgrading the old chat settings tab preserves the rest of the workspace', async () => {
+  await withDirectory(async directory => {
+    const store = new Layout(directory)
+    const oldChat = { kind: 'settings', id: 'chat', title: '聊天模型' } as const
+    const models = { kind: 'settings', id: 'models', title: '研究助理模型' } as const
+    const expected = { ...layout, module: 'House', activeKey: 'settings:models', tabs: [...layout.tabs, models] }
+    for (const settings of [[oldChat], [oldChat, models]]) {
+      await writeFile(join(directory, 'workspace-layout.json'),
+        JSON.stringify({ ...expected, activeKey: 'settings:chat', tabs: [...layout.tabs, ...settings] }))
+      await expect(store.load()).resolves.toEqual({ layout: expected })
+    }
+  })
+})
+
 test('save rejects malformed layouts and out-of-range sidebar widths', async () => {
   await withDirectory(async directory => {
     const store = new Layout(directory)
