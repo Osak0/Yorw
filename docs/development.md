@@ -20,12 +20,13 @@ pnpm dev
 在仓库根目录运行：
 
 ```powershell
+$runId = [guid]::NewGuid().ToString('N').Substring(0, 8)
 pnpm.cmd typecheck
 pnpm.cmd test
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1
-services/api/.venv/Scripts/python.exe -m pytest services/api/tests -q --basetemp=.cache/<新测试目录>
+services/api/.venv/Scripts/python.exe -m pytest services/api/tests -q "--basetemp=.cache/api-$runId"
 pnpm.cmd build
-pnpm.cmd --filter @yorw/desktop exec electron-builder --win nsis --x64 --config.directories.output=../../release/<新候选目录>
+pnpm.cmd --filter @yorw/desktop exec electron-builder --win nsis --x64 "--config.directories.output=../../release/candidate-$runId"
 ```
 
 先构建冻结后端，完整测试才能覆盖打包服务。若沙箱禁止 Windows 硬链接、回环监听或子进程，保持原断言并在允许这些操作的隔离测试目录复验。
